@@ -44,6 +44,7 @@ AIは交代で作業する。作業の最初に自分のモデル名を名乗り
 - 既存ファイルを大きく書き換える前に、バックアップかコミットを促す。
 - 外部ライブラリの追加は、理由を添えて事前に許可を得る。
 - 1ファイル・10行以内の軽微な修正は、方針を1行示すだけで実行してよい。
+- Avoid unnecessary secondary labels and descriptions.Let the layout do the explaining.
 
 ## 公開リポジトリの注意（書き方）
 このリポジトリはPublic。次は具体名を書かず、AIが読み取れる範囲でぼかす。
