@@ -6,9 +6,9 @@ import { BATCH_KEY, batchActive, stalledJob, type Batch } from '@/lib/ai-batch';
 import { getLocale, t } from '@/lib/i18n';
 import { getSettings } from '@/lib/settings';
 import { GEMINI_API, type Settings } from '@/lib/types';
-import { startAiBatch } from './ai-run-ui';
+import { startAiBatch, startAiNote } from './ai-run-ui';
 import { useAiJobs, useLive } from './hooks';
-import { TemplateOptions } from './TemplateSelect';
+import { TemplateOptions, forSingle } from './TemplateSelect';
 
 // v1.3.11（改善計画 B）: 一括AI。一括バーのメニューと、進み具合の帯
 
@@ -33,10 +33,13 @@ const REASONS: Record<string, string> = {
 };
 
 /** 一括バー「AI」のメニューの中身: プロンプト・送り先を選んで、選んだ項目に順に実行する */
-export function BulkAiMenu({ ids, close, onNote }: { ids: string[]; close: () => void; onNote: (s: string) => void }) {
+export function BulkAiMenu({ ids, close, onNote, onOpen }: { ids: string[]; close: () => void; onNote: (s: string) => void; onOpen?: (id: string) => void }) {
   const lang = getLocale();
   const custom = useLive(listCustomTemplates, []) ?? [];
-  const templates = resolveTemplates(custom, lang);
+  const all = resolveTemplates(custom, lang);
+  // 1件ずつ: 各項目にプロンプトを実行 / ノート: 選んだ項目をまとめて1つのノートを作る
+  const [mode, setMode] = useState<'each' | 'note'>('each');
+  const templates = mode === 'each' ? forSingle(all) : all;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [templateId, setTemplateId] = useState('');
   const [serviceId, setServiceId] = useState('');
@@ -53,6 +56,7 @@ export function BulkAiMenu({ ids, close, onNote }: { ids: string[]; close: () =>
   const services = getServices(settings.aiServices);
 
   async function start() {
+    if (mode === 'note') return makeNote();
     setBusy(true);
     const r = await startAiBatch(settings!, { ids, serviceId, templateId, skipExisting: skip });
     setBusy(false);
@@ -61,8 +65,28 @@ export function BulkAiMenu({ ids, close, onNote }: { ids: string[]; close: () =>
     close();
   }
 
+  async function makeNote() {
+    setBusy(true);
+    const r = await startAiNote(settings!, { ids, serviceId, templateId, title: t('noteTitleDraft', ids.length) });
+    setBusy(false);
+    if (!r.ok) return onNote(t(REASONS[r.reason ?? ''] ?? 'aiBatchFailed'));
+    onNote(t('noteCreated', ids.length));
+    if (r.noteId) onOpen?.(r.noteId);
+    close();
+  }
+
+  function chooseMode(m: 'each' | 'note') {
+    setMode(m);
+    // ノートではまとめる用、1件ずつでは設定のAIボタンのプロンプトを初めに選んでおく
+    setTemplateId(m === 'note' ? 'builtin-digest' : settings!.aiButtonTemplateId);
+  }
+
   return (
     <div class="pop-form" onPointerDown={(e) => e.stopPropagation()}>
+      <div class="seg" role="group" aria-label={t('aiBatchMode')}>
+        <button aria-pressed={mode === 'each'} onClick={() => chooseMode('each')}>{t('aiBatchModeEach')}</button>
+        <button aria-pressed={mode === 'note'} onClick={() => chooseMode('note')}>{t('aiBatchModeNote')}</button>
+      </div>
       <label class="field">
         <span>{t('aiTemplate')}</span>
         <select value={templateId} onChange={(e) => setTemplateId((e.target as HTMLSelectElement).value)}>
@@ -77,12 +101,16 @@ export function BulkAiMenu({ ids, close, onNote }: { ids: string[]; close: () =>
           {services.filter((s) => !s.builtIn).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </label>
-      <label class="check small">
-        <input type="checkbox" checked={skip} onChange={(e) => setSkip((e.target as HTMLInputElement).checked)} />
-        {t('aiBatchSkip')}
-      </label>
-      <p class="help">{serviceId === GEMINI_API ? t('aiBatchHelpApi') : t('aiBatchHelpTab')}</p>
-      <button class="primary" disabled={busy || !ids.length} onClick={start}>{t('aiBatchRun', ids.length)}</button>
+      {mode === 'each' && (
+        <label class="check small">
+          <input type="checkbox" checked={skip} onChange={(e) => setSkip((e.target as HTMLInputElement).checked)} />
+          {t('aiBatchSkip')}
+        </label>
+      )}
+      <p class="help">{mode === 'note' ? t('aiNoteHelp') : serviceId === GEMINI_API ? t('aiBatchHelpApi') : t('aiBatchHelpTab')}</p>
+      <button class="primary" disabled={busy || !ids.length || (mode === 'note' && ids.length < 2)} onClick={start}>
+        {mode === 'note' ? t('aiNoteRun', ids.length) : t('aiBatchRun', ids.length)}
+      </button>
     </div>
   );
 }

@@ -46,6 +46,17 @@ export async function startAiBatch(
   return (await browser.runtime.sendMessage({ type: 'ai-batch', ...input })) as { ok: boolean; reason?: string; total?: number; skipped?: number };
 }
 
+/** 選んだ項目をまとめてノートを作り、AIに渡す */
+export async function startAiNote(
+  s: Settings,
+  input: { ids: string[]; serviceId: string; templateId: string; title: string },
+): Promise<{ ok: boolean; reason?: string; noteId?: string }> {
+  const access = await ensureAiAccess(s, input.serviceId);
+  if (access !== 'ok') return { ok: false, reason: access };
+  if (input.serviceId === GEMINI_API && !(await getGeminiKey())) return { ok: false, reason: 'no-key' };
+  return (await browser.runtime.sendMessage({ type: 'ai-note', ...input })) as { ok: boolean; reason?: string; noteId?: string };
+}
+
 /** カードのAIボタンを押したときの処理 */
 export function useAiRun(): (scrapId: string) => void {
   const cfg = useRef<Settings | null>(null);

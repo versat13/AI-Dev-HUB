@@ -33,7 +33,7 @@ function Popover(props: { icon: string; label: string; disabled?: boolean; child
   }, [props.disabled]);
   return (
     <span class="pop" ref={box}>
-      <button class="bulk-btn" disabled={props.disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button class="bulk-btn" disabled={props.disabled} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} title={props.label} onClick={() => setOpen(!open)}>
         <Icon name={props.icon} size={15} />
         <span class="bulk-label">{props.label}</span>
         <span class="caret" aria-hidden="true">▾</span>
@@ -61,6 +61,7 @@ export function BulkBar(props: {
   onSelectPage: () => void;
   onClear: () => void;
   onActiveGone: () => void;
+  onOpen?: (id: string) => void; // 作ったノートを詳細で開く
 }) {
   const { selection } = props;
   const sel = props.items.filter((s) => selection.has(s.id));
@@ -107,8 +108,13 @@ export function BulkBar(props: {
         checked={props.pageIds.length > 0 && pageSelected === props.pageIds.length}
         onChange={() => (pageSelected === props.pageIds.length ? props.onClear() : props.onSelectPage())}
       />
-      <button class="link" onClick={props.onSelectPage} disabled={props.pageIds.length === 0}>{t('selectAll')}</button>
-      <button class="link" onClick={props.onClear} disabled={none}>{t('clearSelection')}</button>
+      {/* 狭いときは短い言葉にする（名前は aria-label で変えない） */}
+      <button class="link" aria-label={t('selectAll')} onClick={props.onSelectPage} disabled={props.pageIds.length === 0}>
+        <span class="long">{t('selectAll')}</span><span class="short">{t('selectAllShort')}</span>
+      </button>
+      <button class="link" aria-label={t('clearSelection')} onClick={props.onClear} disabled={none}>
+        <span class="long">{t('clearSelection')}</span><span class="short">{t('clearSelectionShort')}</span>
+      </button>
       <strong class="bulk-count" aria-live="polite">{none ? '' : t('selected', ids.length)}</strong>
       <span class="bulk-sep" aria-hidden="true" />
 
@@ -146,26 +152,26 @@ export function BulkBar(props: {
         )}
       </Popover>
 
-      <button class="bulk-btn" disabled={none} aria-pressed={allPinned} onClick={() => void setPinnedOn(ids, !allPinned)}>
+      <button class="bulk-btn" disabled={none} aria-pressed={allPinned} aria-label={allPinned ? t('bulkUnpin') : t('bulkPin')} title={allPinned ? t('bulkUnpin') : t('bulkPin')} onClick={() => void setPinnedOn(ids, !allPinned)}>
         <Icon name="pin" size={15} />
         <span class="bulk-label">{allPinned ? t('bulkUnpin') : t('bulkPin')}</span>
       </button>
 
       {props.view !== 'archived' && (
-        <button class="bulk-btn" disabled={none} onClick={() => void done(() => archiveScraps(ids), true)}>
+        <button class="bulk-btn" disabled={none} aria-label={t('archive')} title={t('archive')} onClick={() => void done(() => archiveScraps(ids), true)}>
           <Icon name="archive" size={15} />
           <span class="bulk-label">{t('archive')}</span>
         </button>
       )}
       {props.view !== 'active' && (
-        <button class="bulk-btn" disabled={none} onClick={() => void done(() => restoreScraps(ids), true)}>
+        <button class="bulk-btn" disabled={none} aria-label={t('restore')} title={t('restore')} onClick={() => void done(() => restoreScraps(ids), true)}>
           <Icon name="undo" size={15} />
           <span class="bulk-label">{t('restore')}</span>
         </button>
       )}
 
       <Popover icon="spark" label={t('bulkAi')} disabled={none}>
-        {(close) => <BulkAiMenu ids={ids} close={close} onNote={setNote} />}
+        {(close) => <BulkAiMenu ids={ids} close={close} onNote={setNote} onOpen={props.onOpen} />}
       </Popover>
 
       <Popover icon="copy" label={t('bulkExport')} disabled={none}>

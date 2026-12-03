@@ -271,6 +271,27 @@ await ext.evaluate(() => chrome.runtime.sendMessage({ type: 'ai-batch-clear' }))
 const again = await ext.evaluate(([a, b]) => chrome.runtime.sendMessage({ type: 'ai-batch', ids: [a, b], serviceId: 'mock', templateId: 'builtin-brief', skipExisting: true }), [out.scrapId, out2.scrapId]);
 check('一括AI: 結果のある項目は飛ばす', again?.ok === true && again.total === 0 && again.skipped === 2, JSON.stringify(again));
 
+// ===== ノート（v1.3.12）: 2件をまとめて1回だけAIに渡し、結果を新しい項目にする =====
+const made = await ext.evaluate(([a, b]) => chrome.runtime.sendMessage({ type: 'ai-note', ids: [a, b], serviceId: 'mock', templateId: 'builtin-digest', title: '仮のノート' }), [out.scrapId, out2.scrapId]);
+check('ノート: 作れる', made?.ok === true && !!made.noteId, JSON.stringify(made));
+let mockNote;
+for (let i = 0; i < 40 && !mockNote; i++) { await art2.waitForTimeout(150); mockNote = ctx.pages().find((p) => p.url().endsWith('/mockai')); }
+const noteSent = mockNote ? await mockNote.evaluate(() => new Promise((r) => { const t = setInterval(() => { if (window.__sent) { clearInterval(t); r(window.__sent); } }, 100); setTimeout(() => r(''), 15000); })) : '';
+check('ノート: 2件を番号付きの資料にしてAIに送る', noteSent.includes('<material index="1">') && noteSent.includes('<material index="2">') && noteSent.includes('</materials>'), noteSent.slice(0, 80));
+for (let i = 0; i < 80 && mockNote && !mockNote.isClosed(); i++) await art2.waitForTimeout(250);
+const nd = await ext.evaluate((id) => new Promise((resolve) => {
+  const open = indexedDB.open('scrapai');
+  open.onsuccess = () => {
+    const tx = open.result.transaction(['aiAnswers', 'scraps'], 'readonly');
+    const o = {};
+    tx.objectStore('scraps').get(id).onsuccess = (e) => (o.note = e.target.result);
+    tx.objectStore('aiAnswers').getAll().onsuccess = (e) => (o.answers = e.target.result.filter((x) => x.scrapId === id));
+    tx.oncomplete = () => resolve(o);
+  };
+}), made.noteId);
+check('ノート: 元の項目を持つ、URLなしの項目', nd.note?.kind === 'note' && nd.note.url === '' && nd.note.sourceIds?.length === 2);
+check('ノート: 回答を保存し、見出しをタイトルにする', nd.answers.length === 1 && nd.answers[0].templateId === 'builtin-digest' && nd.note.title === 'モックAIの見出し', nd.note?.title);
+
 await ctx.close();
 server.close();
 const failed = results.filter((r) => !r.ok);

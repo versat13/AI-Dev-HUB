@@ -16,6 +16,7 @@ import { batchActive, batchItemEnded, clearBatch, getBatch, stalledJob, startBat
 import { GEMINI_API } from '@/lib/types';
 import type { AiAnswer, SaveMode, SaveOutcome, SiteProfile } from '@/lib/types';
 import { openManager, PENDING_PICK_KEY } from '@/ui/nav';
+import { createNote } from '@/lib/notes';
 
 interface SaveMessage {
   type: 'save';
@@ -56,6 +57,13 @@ interface AiBatchMessage {
   serviceId: string;
   templateId: string;
   skipExisting: boolean;
+}
+interface AiNoteMessage {
+  type: 'ai-note';
+  ids: string[];
+  serviceId: string;
+  templateId: string;
+  title: string; // 回答が届くまでの仮のタイトル
 }
 interface AiJobMessage {
   type: 'ai-job';
@@ -353,6 +361,15 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
   }
 }
 
+/** ノートを作る: 選んだ項目をまとめた新しい項目を作り、AIボタンと同じ方法でAIに渡す（結果はノートの回答になる） */
+async function handleAiNote(msg: AiNoteMessage): Promise<{ ok: boolean; noteId?: string; reason?: string }> {
+  const ids = (await db.scraps.bulkGet(msg.ids)).filter((s) => !!s).map((s) => s!.id);
+  if (ids.length === 0) return { ok: false, reason: 'no-scrap' };
+  const note = await createNote({ sourceIds: ids, title: msg.title });
+  const r = await handleAiRun({ type: 'ai-run', scrapId: note.id, serviceId: msg.serviceId, templateId: msg.templateId });
+  return { ok: true, noteId: note.id, reason: r.ok ? undefined : 'run' };
+}
+
 /** 自動取り込みが失敗したとき: タブを手前に出して、手動の「取り込む」ボタンで続けられるようにする */
 async function handleAiJob(msg: AiJobMessage, tabId?: number): Promise<void> {
   const prev = ((await browser.storage.session.get('aiJobs')).aiJobs as Record<string, { tabId?: number; state?: string }> | undefined)?.[msg.scrapId];
@@ -511,6 +528,10 @@ export default defineBackground(() => {
     if (type === 'ai-batch') {
       const m = message as AiBatchMessage;
       startBatch(m, batchDeps).then(sendResponse);
+      return true;
+    }
+    if (type === 'ai-note') {
+      handleAiNote(message as AiNoteMessage).then(sendResponse);
       return true;
     }
     if (type === 'ai-batch-stop') {

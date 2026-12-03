@@ -67,7 +67,7 @@ export function rowText(
   preview?: string,
 ): { title: string; excerpt: string; ai: boolean; aiTitle: boolean; translated: boolean } {
   const tr = s.translation?.on && s.translation.lang === targetLang() ? s.translation : undefined;
-  if (face === 'ai' && s.aiExcerpt) {
+  if ((face === 'ai' || s.kind === 'note') && s.aiExcerpt) { // ノートはAIの結果が中身なので、原文の表示でも同じ
     return { title: s.aiHeadline || s.title, excerpt: s.aiExcerpt, ai: true, aiTitle: !!s.aiHeadline, translated: false };
   }
   const title = tr?.title || (face === 'original' ? s.originalTitle ?? s.title : s.title);
@@ -117,10 +117,17 @@ export function ScrapRow(p: ScrapRowProps) {
         {p.thumb && <img class="row-thumb" src={p.thumb.url} width={p.thumb.width} height={p.thumb.height} alt="" loading="lazy" />}
         {/* 下段: 左に出典（幅をそろえる）と状態、右に星、右端にカテゴリ（幅をそろえる）。保存日時は詳細だけに出す */}
         <span class="row-meta">
-          <span class="meta-src" title={`${s.domain} · ${formatDateTime(s.createdAt)}`}>
-            <SourceMark domain={s.domain} />
-            <span class="domain">{s.domain}</span>
-          </span>
+          {s.kind === 'note' ? (
+            <span class="meta-src" title={formatDateTime(s.createdAt)}>
+              <span class="note-chip">{t('noteBadge')}</span>
+              <span class="domain">{t('noteFrom', s.sourceIds?.length ?? 0)}</span>
+            </span>
+          ) : (
+            <span class="meta-src" title={`${s.domain} · ${formatDateTime(s.createdAt)}`}>
+              <SourceMark domain={s.domain} />
+              <span class="domain">{s.domain}</span>
+            </span>
+          )}
           <span class="meta-flags">
             {hasAi && <span class="ai-mark">✦ {t('aiYes', s.aiAnswerCount)}</span>}
             {view.translated && <span class="tag">{t('translated')}</span>}

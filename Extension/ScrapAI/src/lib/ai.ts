@@ -158,7 +158,7 @@ export function sectionTitle(key: string, lang: Lang): string {
 // ---- 組み込みテンプレート ----
 
 /** レシピの分類: understand = 資料を読み解く（見出しに分けて保存） / create = 資料から何かを作る（自由形式） / custom = 自作 */
-export type RecipeGroup = 'understand' | 'create' | 'custom';
+export type RecipeGroup = 'understand' | 'create' | 'combine' | 'custom'; // combine = 複数の資料をまとめてノートを作る
 
 export interface BuiltinTemplate {
   id: string;
@@ -167,6 +167,78 @@ export interface BuiltinTemplate {
   sections: SectionKey[]; // {{format}} に入れる見出し
   group: Exclude<RecipeGroup, 'custom'>;
 }
+
+// まとめる（ノート）のレシピ。資料は <material index="n"> で番号付きで渡すので、出典は [n] で示させる
+const CITE = {
+  ja: '- 資料の内容を使うときは、どの資料かを [1] [2] のように番号で示してください。',
+  en: '- When you use something from the materials, cite them by number like [1] [2].',
+};
+function combine(id: string, name: Record<Lang, string>, ja: string, en: string): BuiltinTemplate {
+  return {
+    id,
+    group: 'combine',
+    name,
+    sections: FREE_SECTION_KEYS,
+    body: { ja: `{{source}}\n\n${ja}\n${CITE.ja}\n\n{{format}}`, en: `{{source}}\n\n${en}\n${CITE.en}\n\n{{format}}` },
+  };
+}
+
+export const COMBINE_TEMPLATES: BuiltinTemplate[] = [
+  combine(
+    'builtin-digest',
+    { ja: 'ダイジェスト', en: 'Digest' },
+    `上の複数の資料を、まとめて読み返せるダイジェストにしてください。
+- 最初に、全体を通して言えることを3行以内で書いてください。
+- 続けて、資料ごとに「### [番号] 短い見出し」と、要点を1〜3行で書いてください。`,
+    `Turn the materials above into one digest I can read back later.
+- Start with what can be said across all of them, in three lines or fewer.
+- Then, for each material, write "### [number] short heading" and 1–3 lines of key points.`,
+  ),
+  combine(
+    'builtin-compare',
+    { ja: '比較表', en: 'Comparison table' },
+    `上の資料で扱っているもの（製品・手法・意見など）を比べる表を作ってください。
+- 比べる観点は、資料から読み取れて違いが出るものを4〜7個選んでください。
+- Markdownの表にし、資料に書かれていないマスは「—」にしてください。
+- 表の後に、どれがどんな場合に向くかを3行以内で書いてください。`,
+    `Make a table comparing what the materials above cover (products, methods, opinions, etc.).
+- Choose 4–7 aspects that the materials actually address and that show differences.
+- Use a Markdown table, and put "—" in cells the materials do not cover.
+- After the table, say in three lines or fewer which one suits which situation.`,
+  ),
+  combine(
+    'builtin-common',
+    { ja: '共通点と相違点', en: 'Common ground and differences' },
+    `上の資料を読み比べて、共通点と相違点を整理してください。
+- 「### 共通点」「### 相違点」「### 食い違い」に分けてください。
+- 食い違いには、どの資料がどう言っているかを並べ、どちらが確からしいかは資料から分かる範囲でだけ書いてください。`,
+    `Compare the materials above and sort out what they share and where they differ.
+- Use the sub-headings "### Common ground", "### Differences" and "### Conflicts".
+- For conflicts, show which material says what, and judge which is more likely only as far as the materials allow.`,
+  ),
+  combine(
+    'builtin-research',
+    { ja: '調査ノート', en: 'Research note' },
+    `上の資料をもとに、調べものの途中経過をまとめた調査ノートを作ってください。
+- 「### 問い」には、これらの資料から考えて、私が調べていそうなことを1行で書いてください。
+- 「### 分かったこと」「### まだ分からないこと」「### 次に調べること」を続けてください。
+- 次に調べることは、検索語や確認先が分かる具体的な形にしてください。`,
+    `Write a research note summarizing where my research stands, based on the materials above.
+- Under "### Question", say in one line what I seem to be looking into.
+- Then "### What we know", "### Still unclear" and "### Next to check".
+- Make the next steps concrete, with search terms or places to check.`,
+  ),
+  combine(
+    'builtin-weekly',
+    { ja: '週報（読んだもの）', en: 'Weekly reading recap' },
+    `上の資料は、私がこの期間に読んで保存したものです。読んだもののふり返りを書いてください。
+- 話題ごとに「### 話題」の見出しでまとめ、それぞれ要点を2〜4行で書いてください。
+- 最後に「### 気づき」と「### やってみること」を、それぞれ3つ以内で書いてください。`,
+    `The materials above are what I read and saved during this period. Write a recap of my reading.
+- Group them by topic under "### topic" headings, with 2–4 lines of key points each.
+- End with "### Takeaways" and "### Things to try", three or fewer each.`,
+  ),
+];
 
 // 構成は「役割 → 資料 → やること → 回答の形式」。長い資料を先に置き、指示と形式を最後に置くと守られやすい
 // （Anthropic: 長文は上・質問は末尾で品質が最大30%向上 / OpenAI GPT-4.1: 指示は資料の前後に置くのが最良）
@@ -510,7 +582,7 @@ export function templateSections(c: Pick<PromptTemplate, 'sections'>): SectionKe
 /** nameLang: 一覧に出す名前の言語（表示言語）、bodyLang: プロンプト本文の言語 */
 export function resolveTemplates(custom: PromptTemplate[], nameLang: Lang, bodyLang: Lang = nameLang): ResolvedTemplate[] {
   return [
-    ...BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections, group: b.group })),
+    ...[...BUILTIN_TEMPLATES, ...COMBINE_TEMPLATES].map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections, group: b.group })),
     ...[...custom]
       .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
       .map((c) => ({ id: c.id, name: c.name, body: c.body, builtIn: false, sections: templateSections(c), group: 'custom' as const })),
@@ -650,15 +722,28 @@ export function sourceBlock(
   return ['<material>', head.join('\n'), '', body, '</material>'].join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+/** 複数の資料を番号付きでまとめる（ノート・まとめてプロンプト）。全体で total 字までを件数で等分する（1件2000字は確保） */
+export function materialsBlock(
+  items: { scrap: Pick<Scrap, 'title' | 'url' | 'siteName' | 'memo' | 'createdAt'>; frags: Pick<Fragment, 'fieldLabel' | 'text' | 'anchor' | 'permalink' | 'extras'>[] }[],
+  lang: Lang,
+  labelOf?: (label: string) => string,
+  total = PROMPT_SOURCE_MAX * 2,
+): string {
+  const each = Math.max(2000, Math.floor(total / Math.max(1, items.length)));
+  const blocks = items.map((it, i) => sourceBlock(it.scrap, it.frags, lang, labelOf, each).replace(/^<material>/, `<material index="${i + 1}">`));
+  return ['<materials>', ...blocks, '</materials>'].join('\n');
+}
+
 export function buildPrompt(
   tpl: Pick<ResolvedTemplate, 'body' | 'sections'>,
   scrap: Pick<Scrap, 'title' | 'url' | 'siteName' | 'memo' | 'createdAt'>,
   frags: Pick<Fragment, 'fieldLabel' | 'text' | 'anchor' | 'permalink' | 'extras'>[],
   langs: Lang | PromptLangs,
   labelOf?: (label: string) => string,
+  sources?: Parameters<typeof materialsBlock>[0], // ノート: 元の項目たち（あれば、これを資料にする）
 ): string {
   const l = asLangs(langs);
-  const source = sourceBlock(scrap, frags, l.bodyLang, labelOf);
+  const source = sources ? materialsBlock(sources, l.bodyLang, labelOf) : sourceBlock(scrap, frags, l.bodyLang, labelOf);
   const vars: Record<string, string> = {
     format: formatBlock(tpl.sections, l),
     lang: l.answerLang,
@@ -667,7 +752,7 @@ export function buildPrompt(
     url: scrap.url,
     site: scrap.siteName,
     memo: scrap.memo,
-    fragments: fragmentsBlock(scrap.url, frags, l.bodyLang, labelOf),
+    fragments: sources ? source : fragmentsBlock(scrap.url, frags, l.bodyLang, labelOf),
   };
   // 未知の {{...}} はそのまま残す
   return tpl.body.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m).trim();
@@ -777,6 +862,11 @@ export function answerHeadline(a: Pick<AiAnswer, 'sections'>): string {
 export function primaryAnswer<T extends Pick<AiAnswer, 'sections' | 'parseStatus' | 'createdAt'>>(list: T[]): T | undefined {
   const ok = list.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt);
   return ok.find((a) => a.sections.some((s) => s.key === 'summary')) ?? ok[0];
+}
+
+/** 読み取れた回答のうち最新のもの（ノートの中身として見せる） */
+export function latestAnswer<T extends Pick<AiAnswer, 'parseStatus' | 'createdAt'>>(list: T[]): T | undefined {
+  return list.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt)[0];
 }
 
 /**

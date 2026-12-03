@@ -1,4 +1,4 @@
-import { answerBodyMarkdown, answerHeadline, primaryAnswer, PROMPT_SOURCE_MAX, sourceBlock, type Lang } from './ai';
+import { answerBodyMarkdown, answerHeadline, materialsBlock, primaryAnswer, type Lang } from './ai';
 import { db } from './db';
 import type { AiAnswer, Fragment, MdExportOptions, Scrap } from './types';
 
@@ -10,11 +10,12 @@ export interface MdItem {
   frags: Fragment[];
   answers: AiAnswer[];
   categories: string[]; // カテゴリの名前
+  sources?: { id: string; title: string; url: string }[]; // ノートの元の項目
 }
 
 const L = {
-  ja: { ai: 'AI', body: '本文', memo: 'メモ', source: '出典', manyEnd: (n: number) => `上の${n}件の資料をもとに、` },
-  en: { ai: 'AI', body: 'Body', memo: 'Note', source: 'Source', manyEnd: (n: number) => `Based on the ${n} materials above, ` },
+  ja: { ai: 'AI', body: '本文', memo: 'メモ', source: '出典', sources: '元の項目', manyEnd: (n: number) => `上の${n}件の資料をもとに、` },
+  en: { ai: 'AI', body: 'Body', memo: 'Note', source: 'Source', sources: 'Sources', manyEnd: (n: number) => `Based on the ${n} materials above, ` },
 };
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -25,7 +26,8 @@ export function frontmatter(item: MdItem): string {
   const s = item.scrap;
   const lines = [
     `title: ${yaml(s.title)}`,
-    `url: ${yaml(s.url)}`,
+    s.url ? `url: ${yaml(s.url)}` : '',
+    s.kind === 'note' ? 'type: "note"' : '',
     s.siteName || s.domain ? `site: ${yaml(s.siteName || s.domain)}` : '',
     `saved: ${day(s.createdAt)}`,
     item.categories.length ? `tags: [${item.categories.map(yaml).join(', ')}]` : '',
@@ -48,12 +50,14 @@ export function scrapMarkdown(
   const out: string[] = [];
   if (opts.frontmatter) out.push(frontmatter(item));
   out.push(`# ${scrap.title}`);
-  if (opts.url) out.push(`${l.source}: [${scrap.siteName || scrap.domain || scrap.url}](${scrap.url})`);
+  if (opts.url && scrap.url) out.push(`${l.source}: [${scrap.siteName || scrap.domain || scrap.url}](${scrap.url})`);
   if (opts.memo && scrap.memo.trim()) out.push(scrap.memo.trim().split('\n').map((x) => `> ${x}`).join('\n'));
 
   if (opts.ai !== 'none') {
     const ok = item.answers.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt);
-    const list = opts.ai === 'all' ? ok : [primaryAnswer(ok)].filter((a): a is AiAnswer => !!a);
+    // ノートは最新の回答が中身。それ以外は要点のある最新の回答
+    const main = scrap.kind === 'note' ? ok[0] : primaryAnswer(ok);
+    const list = opts.ai === 'all' ? ok : [main].filter((a): a is AiAnswer => !!a);
     for (const a of list) {
       const name = a.templateId ? recipeName(a.templateId) : '';
       const head = answerHeadline(a);
@@ -62,6 +66,11 @@ export function scrapMarkdown(
       if (head && head !== scrap.title) out.push(`**${head}**`);
       out.push(answerBodyMarkdown(a, lang, 3));
     }
+  }
+
+  if (item.sources?.length) {
+    out.push(`## ${l.sources}`);
+    out.push(item.sources.map((x, i) => `${i + 1}. ${x.url ? `[${x.title}](${x.url})` : x.title}`).join('\n'));
   }
 
   if (opts.body && item.frags.length) {
@@ -99,12 +108,7 @@ export function multiSourcePrompt(
   lang: Lang,
   labelOf?: (label: string) => string,
 ): string {
-  // 全体で上限の2倍まで。件数で等分する（1件あたり2000字は確保）
-  const each = Math.max(2000, Math.floor((PROMPT_SOURCE_MAX * 2) / Math.max(1, items.length)));
-  const blocks = items.map((it, i) =>
-    sourceBlock(it.scrap, it.frags, lang, labelOf, each).replace(/^<material>/, `<material index="${i + 1}">`),
-  );
-  return ['<materials>', ...blocks, '</materials>', '', L[lang].manyEnd(items.length)].join('\n');
+  return [materialsBlock(items, lang, labelOf), '', L[lang].manyEnd(items.length)].join('\n');
 }
 
 /** ファイル名に使えない文字を除いた名前（拡張子なし） */
@@ -167,7 +171,10 @@ export async function loadMdItems(ids: string[]): Promise<MdItem[]> {
     if (!scrap) continue;
     const frags = (await db.fragments.where('scrapId').equals(id).toArray()).sort((a, b) => a.order - b.order);
     const answers = await db.aiAnswers.where('scrapId').equals(id).toArray();
-    out.push({ scrap, frags, answers, categories: scrap.categoryIds.map((c) => cats.get(c)).filter((x): x is string => !!x) });
+    const sources = scrap.kind === 'note'
+      ? (await db.scraps.bulkGet(scrap.sourceIds ?? [])).filter((x): x is Scrap => !!x).map((x) => ({ id: x.id, title: x.title, url: x.url }))
+      : undefined;
+    out.push({ scrap, frags, answers, categories: scrap.categoryIds.map((c) => cats.get(c)).filter((x): x is string => !!x), sources });
   }
   return out;
 }

@@ -11,17 +11,19 @@ import {
   splitFragment,
   updateScrap,
 } from '@/lib/db';
-import { t } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
+import type { AiAnswer, Scrap } from '@/lib/types';
 import { AiPanel } from './AiPanel';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Snapshots } from './Snapshots';
 import { canTranslate, looksForeign, translateFailure, translateNoteKey, translateTexts } from './translate';
-import { answerExcerpt, answerHeadline, primaryAnswer } from '@/lib/ai';
+import { answerExcerpt, answerHeadline, answerMarkdown, latestAnswer, primaryAnswer } from '@/lib/ai';
 import { listAiAnswers, revertTitle } from '@/lib/ai-db';
 import { fragLabel, formatDateTime } from './format';
 import { Icon, SourceMark } from './icons';
 import { useCategories, useLive } from './hooks';
 import { copyMarkdown } from './md-export';
+import { copyText } from './clipboard';
 import { getSettings } from '@/lib/settings';
 
 // 詳細のタブは項目を切り替えても保つ（同じ画面を開いている間だけ）
@@ -40,6 +42,7 @@ export function DetailView(props: {
   const categories = useCategories();
   const answers = useLive(() => listAiAnswers(scrapId), [scrapId]) ?? [];
   const latest = primaryAnswer(answers); // 要点のある最新の回答（作るレシピの結果では置き換えない）
+  const isNote = scrap?.kind === 'note';
 
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
@@ -226,12 +229,18 @@ export function DetailView(props: {
           </p>
         )}
         <p class="detail-meta">
-          <SourceMark domain={scrap.domain} />
-          <a href={scrap.url} target="_blank" rel="noopener noreferrer" class="src-link">
-            {scrap.domain} <Icon name="external" size={12} />
-          </a>
+          {isNote ? (
+            <span class="src-link"><span class="note-chip">{t('noteBadge')}</span> {t('noteFrom', scrap.sourceIds?.length ?? 0)}</span>
+          ) : (
+            <>
+              <SourceMark domain={scrap.domain} />
+              <a href={scrap.url} target="_blank" rel="noopener noreferrer" class="src-link">
+                {scrap.domain} <Icon name="external" size={12} />
+              </a>
+            </>
+          )}
           <time title={formatDateTime(scrap.createdAt)}>{t('savedAt', formatDateTime(scrap.createdAt))}</time>
-          {(trFrags || (canTranslate() && looksForeign(`${scrap.title} ${frags[0]?.text.slice(0, 300) ?? ''}`))) && (
+          {!isNote && (trFrags || (canTranslate() && looksForeign(`${scrap.title} ${frags[0]?.text.slice(0, 300) ?? ''}`))) && (
             <button class="link" disabled={trBusy} onClick={toggleTranslate}>
               <Icon name="translate" size={13} /> {trFrags ? t('showOriginal') : trBusy ? t('translating') : t('translate')}
             </button>
@@ -303,7 +312,7 @@ export function DetailView(props: {
         />
       </header>
 
-      {latest && latest.parseStatus !== 'failed' && (
+      {!isNote && latest && latest.parseStatus !== 'failed' && (
         <section class="ai-summary-box" aria-label={t('aiSummaryBox')}>
           <h4>
             <span class="ai-mark">✦ {t('aiSummaryBox')}</span>
@@ -319,14 +328,20 @@ export function DetailView(props: {
 
       <div class="tabs" role="tablist" aria-label={t('detailTabs')}>
         <button role="tab" aria-selected={tab === 'body'} onClick={() => chooseTab('body')}>
-          {t('tabBody')} <span class="tab-count">{frags.length}</span>
+          {isNote ? t('noteTab') : t('tabBody')} <span class="tab-count">{isNote ? scrap.sourceIds?.length ?? 0 : frags.length}</span>
         </button>
         <button role="tab" aria-selected={tab === 'ai'} onClick={() => chooseTab('ai')}>
           ✦ AI <span class="tab-count">{scrap.aiAnswerCount}</span>
         </button>
       </div>
 
-      {tab === 'body' && (
+      {tab === 'body' && isNote && (
+        <div role="tabpanel">
+          <NoteBody scrap={scrap} answers={answers} onOpen={props.onOpenOther} onAsk={() => chooseTab('ai')} />
+        </div>
+      )}
+
+      {tab === 'body' && !isNote && (
         <div role="tabpanel">
           <Snapshots scrapId={scrapId} />
           {frags.length === 0 && <p class="empty">{t('noFragments')}</p>}
@@ -374,5 +389,50 @@ export function DetailView(props: {
         </div>
       )}
     </article>
+  );
+}
+
+/** ノートの中身: 最新のAIの結果（Markdownの文字のまま）と、元の項目の一覧 */
+function NoteBody(props: { scrap: Scrap; answers: AiAnswer[]; onOpen?: (id: string) => void; onAsk: () => void }) {
+  const lang = getLocale();
+  const main = latestAnswer(props.answers);
+  const ids = props.scrap.sourceIds ?? [];
+  const sources = useLive(async () => db.scraps.bulkGet(ids), [ids.join()]) ?? [];
+  const [note, setNote] = useState('');
+  return (
+    <div class="note-body">
+      {main ? (
+        <>
+          {/* AIの回答はプレーンテキストとして表示する */}
+          <pre class="frag-text note-text">{answerMarkdown(main, lang)}</pre>
+          <p class="answer-actions">
+            <button onClick={async () => setNote((await copyText(answerMarkdown(main, lang))) ? t('copied') : t('copyFailed'))}>{t('aiCopyResult')}</button>
+            {note && <span class="muted" role="status">{note}</span>}
+          </p>
+        </>
+      ) : (
+        <p class="empty">
+          {t('noteEmpty')} <button class="link" onClick={props.onAsk}>{t('noteAsk')}</button>
+        </p>
+      )}
+      <h4 class="note-sources-head">{t('noteSources')}</h4>
+      <ol class="note-sources">
+        {ids.map((id, i) => {
+          const s = sources[i];
+          return (
+            <li key={id}>
+              {s ? (
+                <>
+                  {props.onOpen ? <button class="link" onClick={() => props.onOpen!(id)}>{s.title}</button> : <span>{s.title}</span>}
+                  {s.domain && <span class="muted"> · {s.domain}</span>}
+                </>
+              ) : (
+                <span class="muted">{t('noteSourceGone')}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

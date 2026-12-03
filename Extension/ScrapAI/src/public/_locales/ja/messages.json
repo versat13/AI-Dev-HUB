@@ -1423,5 +1423,59 @@
   },
   "aiQueued": {
     "message": "待機中"
+  },
+  "recipeGroupCombine": {
+    "message": "まとめる（ノート）"
+  },
+  "recipeGroupCombineHelp": {
+    "message": "選んだ複数の項目を1つの資料にしてAIに渡し、結果を「ノート」として保存します。一覧の操作バー「AI」→「まとめてノート」で使います。"
+  },
+  "aiBatchMode": {
+    "message": "実行のしかた"
+  },
+  "aiBatchModeEach": {
+    "message": "1件ずつ"
+  },
+  "aiBatchModeNote": {
+    "message": "まとめてノート"
+  },
+  "aiNoteHelp": {
+    "message": "選んだ項目の本文をまとめて1回だけAIに渡し、結果を新しい「ノート」として保存します（2件以上）。"
+  },
+  "aiNoteRun": {
+    "message": "{0}件からノートを作る"
+  },
+  "noteTitleDraft": {
+    "message": "ノート（{0}件から・AIの結果を待っています）"
+  },
+  "noteCreated": {
+    "message": "{0}件からノートを作りました。AIの結果が届くとタイトルと中身が入ります"
+  },
+  "noteBadge": {
+    "message": "ノート"
+  },
+  "noteFrom": {
+    "message": "{0}件から"
+  },
+  "noteTab": {
+    "message": "ノート"
+  },
+  "noteEmpty": {
+    "message": "まだAIの結果がありません。"
+  },
+  "noteAsk": {
+    "message": "AIに聞く"
+  },
+  "noteSources": {
+    "message": "元の項目"
+  },
+  "noteSourceGone": {
+    "message": "（削除された項目）"
+  },
+  "selectAllShort": {
+    "message": "全選択"
+  },
+  "clearSelectionShort": {
+    "message": "解除"
   }
 }

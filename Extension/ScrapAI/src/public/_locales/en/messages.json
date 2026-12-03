@@ -1423,5 +1423,59 @@
   },
   "aiQueued": {
     "message": "Queued"
+  },
+  "recipeGroupCombine": {
+    "message": "Combine (note)"
+  },
+  "recipeGroupCombineHelp": {
+    "message": "Sends several selected items to the AI as one material and saves the result as a note. Use it from the list toolbar: AI → Combine into a note."
+  },
+  "aiBatchMode": {
+    "message": "How to run"
+  },
+  "aiBatchModeEach": {
+    "message": "Each item"
+  },
+  "aiBatchModeNote": {
+    "message": "Combine into a note"
+  },
+  "aiNoteHelp": {
+    "message": "Sends the saved text of the selected items to the AI once and saves the result as a new note (2 or more items)."
+  },
+  "aiNoteRun": {
+    "message": "Make a note from {0} items"
+  },
+  "noteTitleDraft": {
+    "message": "Note from {0} items (waiting for the AI)"
+  },
+  "noteCreated": {
+    "message": "Made a note from {0} items. The title and contents arrive with the AI result"
+  },
+  "noteBadge": {
+    "message": "Note"
+  },
+  "noteFrom": {
+    "message": "from {0} items"
+  },
+  "noteTab": {
+    "message": "Note"
+  },
+  "noteEmpty": {
+    "message": "No AI result yet."
+  },
+  "noteAsk": {
+    "message": "Ask the AI"
+  },
+  "noteSources": {
+    "message": "Source items"
+  },
+  "noteSourceGone": {
+    "message": "(deleted item)"
+  },
+  "selectAllShort": {
+    "message": "All"
+  },
+  "clearSelectionShort": {
+    "message": "Clear"
   }
 }

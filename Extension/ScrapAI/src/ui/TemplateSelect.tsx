@@ -1,11 +1,20 @@
 import type { RecipeGroup, ResolvedTemplate } from '@/lib/ai';
 import { t } from '@/lib/i18n';
 
-const GROUPS: RecipeGroup[] = ['understand', 'create', 'custom'];
+const GROUPS: RecipeGroup[] = ['combine', 'understand', 'create', 'custom']; // combine はノートのときだけ渡される
 
 export function groupLabel(g: RecipeGroup): string {
-  return g === 'understand' ? t('recipeGroupUnderstand') : g === 'create' ? t('recipeGroupCreate') : t('recipeGroupCustom');
+  return g === 'understand'
+    ? t('recipeGroupUnderstand')
+    : g === 'create'
+      ? t('recipeGroupCreate')
+      : g === 'combine'
+        ? t('recipeGroupCombine')
+        : t('recipeGroupCustom');
 }
+
+/** 1件に使うプロンプト（まとめる＝ノート用を除く） */
+export const forSingle = (list: ResolvedTemplate[]) => list.filter((x) => x.group !== 'combine');
 
 /** プロンプト（レシピ）の選択肢。「読み解く」「作る」「自作」に分けて並べる */
 export function TemplateOptions({ templates }: { templates: ResolvedTemplate[] }) {

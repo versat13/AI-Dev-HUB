@@ -1,4 +1,4 @@
-import { answerExcerpt, answerHeadline, isFreeForm, parseAnswer, primaryAnswer, type SectionKey } from './ai';
+import { answerExcerpt, answerHeadline, isFreeForm, latestAnswer, parseAnswer, primaryAnswer, type SectionKey } from './ai';
 import { bury, db } from './db';
 import type { AiAnswer, Fragment, PromptTemplate } from './types';
 
@@ -7,7 +7,9 @@ import type { AiAnswer, Fragment, PromptTemplate } from './types';
 /** 回答の件数と、最新の回答の要点を項目に写す（一覧の表示用） */
 export async function refreshCount(scrapId: string, now: number): Promise<void> {
   const list = await db.aiAnswers.where('scrapId').equals(scrapId).toArray();
-  const main = primaryAnswer(list); // 要点のある最新の回答（SNS投稿案などで一覧の要約を置き換えない）
+  // 要点のある最新の回答（SNS投稿案などで一覧の要約を置き換えない）。ノートは最新の回答そのもの
+  const note = (await db.scraps.get(scrapId))?.kind === 'note';
+  const main = note ? latestAnswer(list) : primaryAnswer(list);
   await db.scraps.update(scrapId, {
     aiAnswerCount: list.length,
     aiExcerpt: main ? answerExcerpt(main) : undefined,
@@ -50,6 +52,9 @@ export async function addAiAnswer(input: {
     await db.aiAnswers.add(answer);
     await refreshCount(input.scrapId, now);
   });
+  // ノートは仮のタイトルなので、回答の見出しを必ずタイトルにする（設定・レシピの形にかかわらず）
+  const note = (await db.scraps.get(input.scrapId))?.kind === 'note';
+  if (note) return { ...answer, applied: await applyAnswer(input.scrapId, { title: answerParts(answer).title, body: '' }, now) };
   // 作るレシピ（自由形式）の見出しではタイトルを置き換えない（要約のタイトルを保つ）
   if (!input.applyToScrap || isFreeForm(input.expected ?? [])) return answer;
   return { ...answer, applied: await applyAnswer(input.scrapId, answerParts(answer), now) };

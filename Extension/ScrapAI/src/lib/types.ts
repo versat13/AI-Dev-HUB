@@ -4,6 +4,8 @@ export type ExtractStatus = 'ok' | 'partial' | 'failed';
 
 export interface Scrap {
   id: string;
+  kind?: 'note'; // ノート: 複数の項目をまとめてAIに渡した結果（url は空、資料は sourceIds の項目）
+  sourceIds?: string[]; // ノートの元の項目
   url: string; // 保存時の元URL（書き換えない）
   normalizedUrl: string; // 重複検出キー
   title: string;

@@ -28,7 +28,8 @@ import { useAiJobs, useLive } from './hooks';
 import { runAi } from './ai-run-ui';
 import { getGeminiKey } from '@/lib/ai-run';
 import { Icon } from './icons';
-import { TemplateOptions } from './TemplateSelect';
+import { TemplateOptions, forSingle } from './TemplateSelect';
+import { noteSources } from '@/lib/notes';
 
 const SERVICE_NAMES: Record<string, string> = { ...Object.fromEntries(AI_SERVICES.map((s) => [s.id, s.name])), 'gemini-api': 'Gemini API' };
 
@@ -130,7 +131,13 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const [autoSend, setAutoSend] = useState(false);
   const [uiCode, setUiCode] = useState<string>(lang);
   const langs = promptLangs(lang, promptMode, uiCode);
-  const templates = useMemo(() => resolveTemplates(custom, lang, langs.bodyLang), [custom, lang, langs.bodyLang]);
+  const isNote = scrap.kind === 'note';
+  // ノートは元の項目たちが資料。まとめる（ノート用）のプロンプトはノートでだけ選べる
+  const sources = useLive(async () => (isNote ? await noteSources(scrap) : null), [scrap.id, (scrap.sourceIds ?? []).join()]);
+  const templates = useMemo(() => {
+    const all = resolveTemplates(custom, lang, langs.bodyLang);
+    return isNote ? all : forSingle(all);
+  }, [custom, lang, langs.bodyLang, isNote]);
 
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
@@ -163,7 +170,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const tpl = templates.find((x) => x.id === templateId) ?? templates[0]!;
   const used = frags.filter((f) => !excluded.has(f.id));
   // 資料の項目名（本文・投稿者など）もプロンプトの言語にそろえる
-  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang));
+  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined);
 
   async function chooseTemplate(id: string) {
     setTemplateId(id);

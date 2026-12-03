@@ -316,6 +316,7 @@ function Library(props: {
         onSelectPage={() => props.selectAll(paged.items.map((s) => s.id))}
         onClear={props.clearSelection}
         onActiveGone={() => props.setActiveId(null)}
+        onOpen={(id) => props.setActiveId(id)}
       />
       <BatchStatus />
 

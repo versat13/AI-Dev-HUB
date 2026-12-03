@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ALL_SECTION_KEYS, BUILTIN_TEMPLATES, FREE_SECTION_KEYS, SECTIONS, isFreeForm, sectionTitle, templateSections, type Lang, type SectionKey } from '@/lib/ai';
+import { ALL_SECTION_KEYS, BUILTIN_TEMPLATES, COMBINE_TEMPLATES, FREE_SECTION_KEYS, SECTIONS, isFreeForm, sectionTitle, templateSections, type Lang, type SectionKey } from '@/lib/ai';
 import { deleteTemplate, listCustomTemplates, newTemplate, saveTemplate } from '@/lib/ai-db';
 import { getLocale, t } from '@/lib/i18n';
 import type { PromptTemplate } from '@/lib/types';
@@ -38,12 +38,12 @@ export function TemplateSettings() {
         ))}
       </dl>
 
-      {(['understand', 'create'] as const).map((g) => (
+      {(['understand', 'create', 'combine'] as const).map((g) => (
       <div key={g}>
       <h3>{t('templatesBuiltIn')}: {groupLabel(g)}</h3>
-      <p class="help">{g === 'understand' ? t('recipeGroupUnderstandHelp') : t('recipeGroupCreateHelp')}</p>
+      <p class="help">{g === 'understand' ? t('recipeGroupUnderstandHelp') : g === 'create' ? t('recipeGroupCreateHelp') : t('recipeGroupCombineHelp')}</p>
       <ul class="tpl-list">
-        {BUILTIN_TEMPLATES.filter((b) => b.group === g).map((b) => (
+        {[...BUILTIN_TEMPLATES, ...COMBINE_TEMPLATES].filter((b) => b.group === g).map((b) => (
           <li key={b.id} class="tpl-card">
             <div class="tpl-head">
               <strong>{b.name[lang]}</strong>

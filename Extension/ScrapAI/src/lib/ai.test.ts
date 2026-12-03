@@ -5,6 +5,7 @@ import {
   ALL_SECTION_KEYS,
   serviceUrl,
   BUILTIN_TEMPLATES,
+  COMBINE_TEMPLATES,
   buildPrompt,
   formatBlock,
   headingKey,
@@ -82,6 +83,7 @@ describe('プロンプト生成', () => {
     expect(resolveTemplates([], 'en').map((x) => x.name)).toEqual([
       'Summarize', 'Key points', 'Fact-check', 'Steps to try', 'Decide', 'Translate',
       'One-liner', 'Suggest tags', 'Q&A cards', 'Social post', 'Article outline', 'To-do list',
+      'Digest', 'Comparison table', 'Common ground and differences', 'Research note', 'Weekly reading recap',
     ]);
   });
 });
@@ -220,7 +222,7 @@ describe('AI回答の保存', () => {
     const t1 = await newTemplate('自分用', '{{title}}を解説して');
     await newTemplate('二つ目', '{{url}}');
     const list = resolveTemplates(await listCustomTemplates(), 'ja');
-    expect(list.slice(BUILTIN_TEMPLATES.length).map((t) => t.name)).toEqual(['自分用', '二つ目']);
+    expect(list.slice(BUILTIN_TEMPLATES.length + COMBINE_TEMPLATES.length).map((t) => t.name)).toEqual(['自分用', '二つ目']);
     await deleteTemplate(t1.id);
     expect((await listCustomTemplates()).map((t) => t.name)).toEqual(['二つ目']);
   });

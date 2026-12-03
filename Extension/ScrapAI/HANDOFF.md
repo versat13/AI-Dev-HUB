@@ -14,15 +14,16 @@
 - e2e：`e2e/*.mjs`（Playwright+Chromium、localhost用host_permissionsを足した複製で実行）。ai.mjsはclipboardを代役に差し替え。
 - Webプレビュー（AI Studio用）：リポジトリ直下で `npm run dev`（ポート3000）。`src/lib/browser-shim.ts` が chrome API を代役する。拡張のビルドには含まれない。
 
-## 現在の状態（v1.3.11）
-- P0〜P6 完了（ストア申請の素材を除く）。ユニットテスト185件・e2e全通過（v1.3.11、Linux の Chrome for Testing、7本で236件）。
+## 現在の状態（v1.3.12）
+- P0〜P6 完了（ストア申請の素材を除く）。ユニットテスト190件・e2e全通過（v1.3.12、Linux の Chrome for Testing、7本で240件）。
 - AI連携：AIボタン（裏タブで入力・送信・回答取り込み）、Gemini API直接呼び出し（キーは storage.local、既定モデル gemini-3.8）、標準サービス ChatGPT/Claude/Gemini/Grok/Perplexity。
-- 直近：v1.3.11 一括AI（改善計画 B）。`lib/ai-batch.ts`：進み具合は `storage.session` の `aiBatch`、1件ずつ背景の `handleAiRun` で実行し、終わりの知らせ（背景の `endJob` → `batchItemEnded`）で次へ。間隔は Gemini API 5秒・タブ 1.5秒。同じプロンプトの結果がある項目は飛ばせる。順番待ちの項目は `JobState` 'queued'（カードに「待機中」）。一括中の失敗はタブを手前に出さず残す。連絡が60秒（API 150秒）途絶えたら失敗（背景の `watchStall` と管理画面の `BatchStatus` の両方で判定）。実行中タブを閉じたら失敗。UI：一括バー「AI」（`ui/BulkAi.tsx`、プロンプト・送り先を選ぶ）と一覧上の進み具合の帯（止める／閉じる）。v1.3.10 書き出し（`lib/markdown.ts`、一括バー「書き出し」）、v1.3.9 レシピ化と保存文字数 20000。
+- 直近：v1.3.12 ノート（改善計画 C）。`Scrap.kind = 'note'`＋`sourceIds`（url は空、normalizedUrl は `note:<id>`、DB の版は変えない）。`lib/notes.ts`（`createNote`・`noteSources`：元の項目の断片を都度読む、削除済みは除く、入れ子のノートは展開）。プロンプトは `buildPrompt` の `sources` → `materialsBlock`（`<materials>` に番号付き）。まとめるレシピ `COMBINE_TEMPLATES`（ダイジェスト・比較表・共通点と相違点・調査ノート・週報、自由形式で出典を [n]）。1件用の選択肢では `forSingle` で除く。ノートの回答は形式・設定にかかわらず見出しをタイトルに、一覧は最新の回答（`latestAnswer`）。背景 `ai-note`（ノートを作って `handleAiRun`）。UI：一括バー「AI」に「1件ずつ／まとめてノート」、詳細はノートタブ（結果と元の項目へのリンク）、一覧は「ノート N件から」。操作バーは狭いと文字を隠す（container query）。
+- 以前：v1.3.11 一括AI（`lib/ai-batch.ts`）、v1.3.10 書き出し（`lib/markdown.ts`）、v1.3.9 レシピ化と保存文字数 20000。詳細は PROGRESS.md。
 
 ## 次にやること（優先順）
-改善計画（2026-12-03 合意）：スクラップをAIで二次加工しやすくする。A→D→B→C の順に1段階ずつリリース（A・D・B 完了）。C のまとめた資料は `multiSourcePrompt` を使い回す。
-1. C ノート：選んだ複数件を1つの資料にしてAIへ（ダイジェスト・比較表・共通点と相違点・調査ノート・週報）。結果を新しい種類の項目「ノート」として保存し、元スクラップへのリンクを持つ。ノートもまた加工・書き出しできる。
-2. 実機確認の結果を受けた修正（実際のAIサイトでの自動入力・取り込み、同期フォルダ、Gemini APIキー）。ストア申請の素材（STORE.md参照）。
+改善計画（2026-12-03 合意、AIで二次加工しやすくする）は A→D→B→C の全段階を完了。
+1. 実機確認の結果を受けた修正：実際のAIサイトでの自動入力・取り込み（「作る」「まとめる」の `## 出力` 形式、一括AI、ノートの長い資料）、フォルダへの書き出し、同期フォルダ、Gemini APIキー。
+2. ストア申請の素材（STORE.md参照。新機能の説明も追加する）。
 
 ## 注意・落とし穴
 - Gemini APIの「AQ.」形式キーは実キーで未確認（RESTで拒否される報告あり）。Grok/Perplexityの自動検出も実サイト未確認。
@@ -30,6 +31,7 @@
 - IndexedDBは boolean/null をインデックスできない → pinned/archived はメモリ内フィルタ。
 - 抽出テキストは必ずプレーンテキストで表示（HTMLとして解釈しない）。
 - ロケールのキーは `[A-Za-z0-9_@]` のみ（ハイフン不可、locales.test.tsで検査）。文言に `*/` を書かない（WXTの型定義が壊れる）。
+- ノート（`kind: 'note'`）は url・domain が空。url を前提にする処理（リンク・ファビコン・ドメイン絞り込み）を足すときは除外する。
 - 見出しの別名に「タイトル」「title」のような汎用語を足さない（本文中の行を見出しと誤認する）。
 - 組み込みプロファイルのセレクタはサイト変更で合わなくなる（汎用抽出に自動で切替）。「次から自動で撮る」を選ぶと組み込みが「編集済み」になり更新が当たらない。
 - 拡張機能の名前を変えると拡張機能IDが変わり、IndexedDBのデータは引き継がれない。

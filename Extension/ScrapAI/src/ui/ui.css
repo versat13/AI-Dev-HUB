@@ -731,3 +731,20 @@ button.danger.solid { background: var(--err); border-color: var(--err); color: #
 .batch-bar span { display: block; height: 100%; background: var(--star); transition: width 0.3s; }
 .batch-status.done .batch-bar span { background: var(--accent); }
 .ai-run.queued { opacity: 0.6; border-style: dashed; }
+
+/* v1.3.12 ノート */
+.note-chip { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; color: var(--accent); background: var(--accent-soft); line-height: 1.6; }
+.note-body { display: flex; flex-direction: column; gap: 8px; }
+.note-text { max-height: none; }
+.note-sources-head { margin: 12px 0 0; font-size: 12px; color: var(--ink-2); }
+.note-sources { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.note-sources .link { text-align: left; padding: 0; }
+.pop-form .seg { align-self: flex-start; }
+.pop-list .pop-form .seg button { padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+.pop-list .pop-form .seg button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
+/* 操作バーが狭いとき（詳細を開いているときなど）は、ボタンの文字と長いリンクを隠す（ボタンの名前はツールチップと読み上げで分かる） */
+.bulkbar { container-type: inline-size; }
+.bulkbar .link, .bulk-btn { white-space: nowrap; }
+@container (max-width: 860px) { .bulk-label { display: none; } }
+.bulkbar .short { display: none; }
+@container (max-width: 560px) { .bulkbar .long { display: none; } .bulkbar .short { display: inline; } .bulk-count { min-width: 0; } .bulk-sep { margin: 0 2px; } .bulk-btn { padding: 4px 6px; } }
