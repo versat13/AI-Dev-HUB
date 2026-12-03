@@ -25,7 +25,7 @@ import { useCategories, useLive } from './hooks';
 import { copyMarkdown } from './md-export';
 import { copyText } from './clipboard';
 import { GENRES, genreLabel, isGenreKey } from '@/lib/classify';
-import { setGenre } from '@/lib/classify-db';
+import { addTopic, pendingTopics, setGenre } from '@/lib/classify-db';
 import { getSettings } from '@/lib/settings';
 
 // 詳細のタブは項目を切り替えても保つ（同じ画面を開いている間だけ）
@@ -45,6 +45,7 @@ export function DetailView(props: {
   const answers = useLive(() => listAiAnswers(scrapId), [scrapId]) ?? [];
   const latest = primaryAnswer(answers); // 要点のある最新の回答（作るレシピの結果では置き換えない）
   const isNote = scrap?.kind === 'note';
+  const few = categories.length <= 6; // カテゴリが少ないうちは全部を並べて押すだけで付け外し
 
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
@@ -267,8 +268,8 @@ export function DetailView(props: {
               </button>
             ))}
           </div>
-          {/* カテゴリは押すだけで付け外しできる */}
-          {categories.map((c) => {
+          {/* カテゴリは押すだけで付け外しできる。数が多いときは、付いているものだけ並べ、残りは「＋カテゴリ」から選ぶ */}
+          {categories.filter((c) => few || scrap.categoryIds.includes(c.id)).map((c) => {
             const on = scrap.categoryIds.includes(c.id);
             return (
               <button
@@ -281,6 +282,12 @@ export function DetailView(props: {
               </button>
             );
           })}
+          {/* AIの話題案（手でカテゴリを付けていた項目では自動で付けないので、押して付ける） */}
+          {pendingTopics(scrap, categories).map((name) => (
+            <button key={name} class="chip suggest-chip" title={t('topicSuggest')} onClick={() => addTopic(scrapId, name)}>
+              + {name}
+            </button>
+          ))}
           {addingCat ? (
             <form
               class="inline-form cat-add"
@@ -298,6 +305,18 @@ export function DetailView(props: {
                 onKeyDown={(e) => e.key === 'Escape' && setAddingCat(false)}
               />
               <button type="submit" disabled={!newCat.trim()}>{t('addCategory')}</button>
+              {!few && (
+                <span class="cat-pick" role="group" aria-label={t('categories')}>
+                  {categories
+                    .filter((c) => !scrap.categoryIds.includes(c.id) && c.name.toLowerCase().includes(newCat.trim().toLowerCase()))
+                    .slice(0, 12)
+                    .map((c) => (
+                      <button key={c.id} type="button" class="chip toggle-chip" aria-pressed={false} onClick={() => setCategoryOn([scrapId], c.id, true)}>
+                        {c.name}
+                      </button>
+                    ))}
+                </span>
+              )}
             </form>
           ) : (
             <button class="link" onClick={() => setAddingCat(true)}>{t('addCategoryShort')}</button>

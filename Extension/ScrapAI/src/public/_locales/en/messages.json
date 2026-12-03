@@ -1501,5 +1501,38 @@
   },
   "categoryByAi": {
     "message": "Category the AI made as a topic"
+  },
+  "fragLabel_aiSummary": {
+    "message": "AI summary"
+  },
+  "sideMore": {
+    "message": "{0} more"
+  },
+  "sideLess": {
+    "message": "Show fewer"
+  },
+  "topicSuggest": {
+    "message": "Topic suggested by the AI. Click to add it as a category"
+  },
+  "mergeInto": {
+    "message": "Merge into…"
+  },
+  "mergeCategory": {
+    "message": "Merge \"{0}\" into another category"
+  },
+  "confirmMergeCategory": {
+    "message": "Merge \"{0}\" into \"{1}\"? Items with \"{0}\" get \"{1}\", and \"{0}\" is removed."
+  },
+  "genreManageHelp": {
+    "message": "Rename a type here. Giving it the same name as another type ({0}, etc.) merges them."
+  },
+  "genreClear": {
+    "message": "Remove"
+  },
+  "confirmClearGenre": {
+    "message": "Remove the type \"{0}\"? The items stay and become \"No type\"."
+  },
+  "noteFromTopic": {
+    "message": "Make a note from this topic"
   }
 }

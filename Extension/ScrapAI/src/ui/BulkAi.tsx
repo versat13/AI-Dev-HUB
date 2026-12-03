@@ -33,12 +33,12 @@ const REASONS: Record<string, string> = {
 };
 
 /** 一括バー「AI」のメニューの中身: プロンプト・送り先を選んで、選んだ項目に順に実行する */
-export function BulkAiMenu({ ids, close, onNote, onOpen }: { ids: string[]; close: () => void; onNote: (s: string) => void; onOpen?: (id: string) => void }) {
+export function BulkAiMenu({ ids, close, onNote, onOpen, initialMode = 'each' }: { ids: string[]; close: () => void; onNote: (s: string) => void; onOpen?: (id: string) => void; initialMode?: 'each' | 'note' }) {
   const lang = getLocale();
   const custom = useLive(listCustomTemplates, []) ?? [];
   const all = resolveTemplates(custom, lang);
   // 1件ずつ: 各項目にプロンプトを実行 / ノート: 選んだ項目をまとめて1つのノートを作る
-  const [mode, setMode] = useState<'each' | 'note'>('each');
+  const [mode, setMode] = useState<'each' | 'note'>(initialMode);
   const templates = mode === 'each' ? forSingle(all) : all;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [templateId, setTemplateId] = useState('');
@@ -48,7 +48,7 @@ export function BulkAiMenu({ ids, close, onNote, onOpen }: { ids: string[]; clos
   useEffect(() => {
     void getSettings().then((s) => {
       setSettings(s);
-      setTemplateId(s.aiButtonTemplateId);
+      setTemplateId(initialMode === 'note' ? 'builtin-digest' : s.aiButtonTemplateId);
       setServiceId(s.aiButtonService);
     });
   }, []);

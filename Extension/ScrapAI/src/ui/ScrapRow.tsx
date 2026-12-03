@@ -107,12 +107,6 @@ export function ScrapRow(p: ScrapRowProps) {
               📌
             </span>
           )}
-          {s.genre && <span class={`genre-tag${s.genreBy === 'ai' ? ' by-ai' : ''}`}>{genreLabel(s.genre, getLocale())}</span>}
-          {view.aiTitle && (
-            <span class="ai-badge" title={t('aiTitleBadge')}>
-              AI
-            </span>
-          )}
           {view.title}
         </span>
         {view.excerpt && <span class={`row-excerpt${view.ai ? ' is-ai' : ''}`}>{view.excerpt}</span>}
@@ -131,7 +125,9 @@ export function ScrapRow(p: ScrapRowProps) {
             </span>
           )}
           <span class="meta-flags">
-            {hasAi && <span class="ai-mark">✦ {t('aiYes', s.aiAnswerCount)}</span>}
+            {s.genre && <span class="genre-text" title={t('genre')}>{genreLabel(s.genre, getLocale())}</span>}
+            {/* AIの要約を出している行では ✦ の行がAIの印なので、件数は出さない（原文の表示のときだけ） */}
+            {hasAi && !view.ai && <span class="ai-mark">✦ {t('aiYes', s.aiAnswerCount)}</span>}
             {view.translated && <span class="tag">{t('translated')}</span>}
             {s.extractStatus === 'failed' && <span class="warn">{t('noBody')}</span>}
             {s.archivedAt != null && <span class="badge">{t('archivedBadge')}</span>}

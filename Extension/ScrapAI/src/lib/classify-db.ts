@@ -1,4 +1,4 @@
-import { isGenreKey, parseClassify, type Vocab } from './classify';
+import { isGenreKey, matchGenre, parseClassify, type Vocab } from './classify';
 import { createCategory, db } from './db';
 import type { AiAnswer, Scrap } from './types';
 
@@ -61,4 +61,48 @@ export async function setGenre(scrapIds: string[], genre: string | null): Promis
       await db.scraps.update(id, genre ? { genre, genreBy: 'user', updatedAt: now } : { genre: undefined, genreBy: undefined, updatedAt: now });
     }
   });
+}
+
+/** AIが作った種類と件数（多い順） */
+export async function customGenres(): Promise<{ name: string; count: number }[]> {
+  const m = new Map<string, number>();
+  await db.scraps.each((s) => {
+    if (s.genre && !isGenreKey(s.genre)) m.set(s.genre, (m.get(s.genre) ?? 0) + 1);
+  });
+  return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/**
+ * 種類の名前を変える。ほかの種類と同じ名前（決まった7つの名前も含む）にすれば統合になる。空にすると種類を外す。
+ * 誰が付けたか（genreBy）はそのまま
+ */
+export async function renameGenre(from: string, to: string): Promise<number> {
+  const next = to.trim() ? matchGenre(to) : undefined;
+  const now = Date.now();
+  return db.scraps.where('id').notEqual('').filter((s) => s.genre === from).modify((s) => {
+    if (next) s.genre = next;
+    else {
+      delete s.genre;
+      delete s.genreBy;
+    }
+    s.updatedAt = now;
+  });
+}
+
+/** AIの話題案のうち、まだ付いていないものを、カテゴリとして付ける（なければAIの印付きで作る） */
+export async function addTopic(scrapId: string, name: string): Promise<void> {
+  const cats = await db.categories.toArray();
+  let cat = cats.find((x) => key(x.name) === key(name));
+  if (!cat) {
+    cat = await createCategory(name);
+    await db.categories.update(cat.id, { ai: true });
+  }
+  const s = await db.scraps.get(scrapId);
+  if (s && !s.categoryIds.includes(cat.id)) await db.scraps.update(scrapId, { categoryIds: [...s.categoryIds, cat.id], updatedAt: Date.now() });
+}
+
+/** 話題案のうち、まだカテゴリとして付いていないもの */
+export function pendingTopics(scrap: Pick<Scrap, 'aiTopics' | 'categoryIds'>, categories: { id: string; name: string }[]): string[] {
+  const on = new Set(categories.filter((c) => scrap.categoryIds.includes(c.id)).map((c) => key(c.name)));
+  return (scrap.aiTopics ?? []).filter((t) => !on.has(key(t)));
 }

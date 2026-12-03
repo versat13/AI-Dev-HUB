@@ -120,3 +120,64 @@ describe('分類: 項目への反映', () => {
     expect((await query({})).length).toBe(3);
   });
 });
+
+describe('分類: 2回目（統合・名前の変更・話題案・分類だけ）', () => {
+  beforeEach(async () => { for (const t of db.tables) await t.clear(); });
+
+  it('カテゴリの統合: 付け替えて（重なりは1つに）元を消す', async () => {
+    const { mergeCategory } = await import('./db');
+    const a = await createCategory('LLM');
+    const b = await createCategory('大規模言語モデル');
+    const x = await scrap({ categoryIds: [a.id] });
+    const y = await scrap({ categoryIds: [a.id, b.id] });
+    await mergeCategory(a.id, b.id);
+    expect((await db.scraps.get(x))!.categoryIds).toEqual([b.id]);
+    expect((await db.scraps.get(y))!.categoryIds).toEqual([b.id]);
+    expect((await db.categories.toArray()).map((c) => c.name)).toEqual(['大規模言語モデル']);
+    expect((await db.tombstones.toArray()).some((t) => t.id === a.id)).toBe(true);
+  });
+
+  it('種類の名前の変更: 決まった7つの名前にすれば統合、空なら外す', async () => {
+    const { customGenres, renameGenre } = await import('./classify-db');
+    const a = await scrap({ genre: 'お知らせ記事', genreBy: 'ai' });
+    const b = await scrap({ genre: '料理', genreBy: 'ai' });
+    const c = await scrap({ genre: 'レシピ', genreBy: 'user' });
+    expect((await customGenres()).length).toBe(3);
+    await renameGenre('お知らせ記事', 'ニュース・発表');
+    expect((await db.scraps.get(a))!.genre).toBe('news');
+    await renameGenre('料理', 'レシピ');
+    expect((await db.scraps.get(b))!.genre).toBe('レシピ');
+    expect((await db.scraps.get(c))!.genreBy).toBe('user');
+    expect(await customGenres()).toEqual([{ name: 'レシピ', count: 2 }]);
+    await renameGenre('レシピ', '');
+    expect((await db.scraps.get(b))!.genre).toBeUndefined();
+  });
+
+  it('話題案: 付いていないものだけ出し、押すとカテゴリとして付ける', async () => {
+    const { addTopic, pendingTopics } = await import('./classify-db');
+    const mine = await createCategory('AIエージェント');
+    const id = await scrap({ categoryIds: [mine.id], aiTopics: ['aiエージェント', '働き方'] });
+    const s = (await db.scraps.get(id))!;
+    expect(pendingTopics(s, await db.categories.toArray())).toEqual(['働き方']);
+    await addTopic(id, '働き方');
+    const after = (await db.scraps.get(id))!;
+    expect(after.categoryIds.length).toBe(2);
+    expect(pendingTopics(after, await db.categories.toArray())).toEqual([]);
+    expect((await db.categories.toArray()).find((c) => c.name === '働き方')?.ai).toBe(true);
+  });
+
+  it('分類だけ: 本文は先頭だけ、AI要約を添える。結果は一覧の要約にしない', async () => {
+    const tpl = resolveTemplates([], 'ja').find((x) => x.id === 'builtin-classify')!;
+    expect(tpl.sections).toEqual(['classify']);
+    const long = 'あ'.repeat(5000);
+    const p = buildPrompt(tpl, { title: 'T', url: 'https://a', siteName: '', memo: '', createdAt: 0, aiExcerpt: '既存の要約' }, [{ fieldLabel: 'article', text: long }], 'ja');
+    expect(p).toContain('既存の要約');
+    expect(p.length).toBeLessThan(4500);
+    const id = await scrap();
+    await addAiAnswer({ scrapId: id, raw: answer('解説', '要約の話題'), expected: ['headline', 'summary', 'classify'], now: 1 });
+    await addAiAnswer({ scrapId: id, raw: '## 分類\n種類: 研究・データ\n話題: x', expected: ['classify'], templateId: 'builtin-classify', now: 2 });
+    const s = (await db.scraps.get(id))!;
+    expect(s.genre).toBe('research');
+    expect(s.aiExcerpt).toBe('y');
+  });
+});

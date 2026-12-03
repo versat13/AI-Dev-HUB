@@ -1501,5 +1501,38 @@
   },
   "categoryByAi": {
     "message": "AIが話題として作ったカテゴリ"
+  },
+  "fragLabel_aiSummary": {
+    "message": "AI要約"
+  },
+  "sideMore": {
+    "message": "ほか {0}件"
+  },
+  "sideLess": {
+    "message": "少なく表示"
+  },
+  "topicSuggest": {
+    "message": "AIの話題案。押すとカテゴリとして付けます"
+  },
+  "mergeInto": {
+    "message": "統合…"
+  },
+  "mergeCategory": {
+    "message": "「{0}」をほかのカテゴリに統合"
+  },
+  "confirmMergeCategory": {
+    "message": "「{0}」を「{1}」に統合しますか？「{0}」が付いた項目は「{1}」になり、「{0}」は消えます。"
+  },
+  "genreManageHelp": {
+    "message": "名前を変えられます。ほかの種類と同じ名前（{0} など）にすると、1つにまとまります。"
+  },
+  "genreClear": {
+    "message": "外す"
+  },
+  "confirmClearGenre": {
+    "message": "「{0}」の種類を外しますか？項目は消えず、種類なしになります。"
+  },
+  "noteFromTopic": {
+    "message": "この話題でノートを作る"
   }
 }

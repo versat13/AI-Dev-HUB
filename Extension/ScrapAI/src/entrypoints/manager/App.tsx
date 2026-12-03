@@ -4,6 +4,7 @@ import {
   createCategory,
   db,
   deleteCategory,
+  mergeCategory,
   moveCategory,
   renameCategory,
 } from '@/lib/db';
@@ -22,6 +23,7 @@ import { FaceToggle, ScrapList } from '@/ui/ListBrowser';
 import { AiSettings } from '@/ui/AiSettings';
 import { BulkBar } from '@/ui/BulkBar';
 import { GENRES, genreLabel, isGenreKey } from '@/lib/classify';
+import { customGenres, renameGenre } from '@/lib/classify-db';
 import { BatchStatus } from '@/ui/BulkAi';
 import { Pager, pageSlice } from '@/ui/Pager';
 import { SiteSettings } from '@/ui/SiteSettings';
@@ -149,44 +151,43 @@ export function App({ initial }: { initial: Settings }) {
         </nav>
 
         {genreList.length > 1 && (
-          <nav class="m-cats m-genres" aria-label={t('genres')}>
-            <h2>{t('genres')}</h2>
-            {genreList.map((g) => (
-              <button
-                key={g}
-                class={isGenreKey(g) || g === GENRE_NONE ? '' : 'ai-made'}
-                aria-current={section === 'library' && params.genre === g ? 'true' : undefined}
-                onClick={() => {
-                  setSection('library');
-                  changeParams({ ...params, genre: params.genre === g ? '' : g });
-                }}
-              >
-                {g === GENRE_NONE ? t('genreNone') : genreLabel(g, getLocale())}
-                <span class="nav-count">{counts.byGenre.get(g) ?? 0}</span>
-              </button>
-            ))}
-          </nav>
+          <SideGroup
+            id="genres"
+            title={t('genres')}
+            limit={8}
+            items={genreList.map((g) => ({
+              key: g,
+              label: g === GENRE_NONE ? t('genreNone') : genreLabel(g, getLocale()),
+              count: counts.byGenre.get(g) ?? 0,
+              current: section === 'library' && params.genre === g,
+              keep: g === GENRE_NONE, // 種類なし（これから分類するもの）は「ほか」に入れない
+              onClick: () => {
+                setSection('library');
+                changeParams({ ...params, genre: params.genre === g ? '' : g });
+              },
+            }))}
+          />
         )}
 
         {categories.length > 0 && (
-          <nav class="m-cats" aria-label={t('categories')}>
-            <h2>{t('categories')}</h2>
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                aria-current={section === 'library' && params.category === c.id ? 'true' : undefined}
-                onClick={() => {
+          <SideGroup
+            id="categories"
+            title={t('categories')}
+            limit={8}
+            // よく使うカテゴリから並べる（AIが話題を足していくと増えるので、少ないものは「ほか」にまとめる）
+            items={[...categories]
+              .sort((a, b) => (counts.byCat.get(b.id) ?? 0) - (counts.byCat.get(a.id) ?? 0) || a.order - b.order)
+              .map((c) => ({
+                key: c.id,
+                label: c.name,
+                count: counts.byCat.get(c.id) ?? 0,
+                current: section === 'library' && params.category === c.id,
+                onClick: () => {
                   setSection('library');
                   changeParams({ ...params, category: params.category === c.id ? 'any' : c.id });
-                }}
-                class={c.ai ? 'ai-made' : ''}
-                title={c.ai ? t('categoryByAi') : undefined}
-              >
-                {c.name}
-                <span class="nav-count">{counts.byCat.get(c.id) ?? 0}</span>
-              </button>
-            ))}
-          </nav>
+                },
+              }))}
+          />
         )}
 
         <nav class="m-nav m-tools" aria-label={t('navSettings')}>
@@ -262,6 +263,7 @@ function Library(props: {
 }) {
   const { selection, params } = props;
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [noteAsk, setNoteAsk] = useState(0); // 「この話題でノートを作る」を押した回数（操作バーのAIメニューを開く合図）
   const [page, setPage] = useState(1);
   const paged = pageSlice(props.data?.items ?? [], page, props.settings.pageSize);
   // 検索・絞り込み・並び替えを変えたら1ページ目に戻す
@@ -326,6 +328,18 @@ function Library(props: {
       <div class="list-head">
         <span class="count" aria-live="polite">{props.data ? t('itemCount', props.data.items.length) : ''}</span>
         <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view', 'category', 'genre']} />
+        {/* 話題（カテゴリ）で絞っているとき: 表示中をすべて選んで、まとめてノートを作るメニューを開く */}
+        {params.category !== 'any' && params.category !== 'none' && (props.data?.items.length ?? 0) >= 2 && (
+          <button
+            class="link topic-note"
+            onClick={() => {
+              props.selectAll((props.data?.items ?? []).map((s) => s.id));
+              setNoteAsk((n) => n + 1);
+            }}
+          >
+            {t('noteFromTopic')}
+          </button>
+        )}
         <span class="spacer" />
         <button
           class="toggle bulk-btn"
@@ -349,6 +363,7 @@ function Library(props: {
         onClear={props.clearSelection}
         onActiveGone={() => props.setActiveId(null)}
         onOpen={(id) => props.setActiveId(id)}
+        noteRequest={noteAsk}
       />
       <BatchStatus />
 
@@ -448,6 +463,7 @@ function CategoryManager({ categories }: { categories: Category[] }) {
                     <>
                       <strong>{c.name}</strong>{' '}
                       <span class="muted">{t('categoryUsage', usage.get(c.id) ?? 0)}</span>
+                      {c.ai && <span class="ai-made-note" title={t('categoryByAi')}>✦ AI</span>}
                     </>
                   )}
                 </td>
@@ -464,6 +480,23 @@ function CategoryManager({ categories }: { categories: Category[] }) {
                       ↓
                     </button>
                     <button onClick={() => setEditing({ id: c.id, name: c.name })}>{t('renameCategory')}</button>
+                    {/* 統合: 似た話題を1つにまとめる（この行のカテゴリを選んだ先に付け替えて消す） */}
+                    {categories.length > 1 && (
+                      <select
+                        class="merge-select"
+                        aria-label={t('mergeCategory', c.name)}
+                        value=""
+                        onChange={async (e) => {
+                          const el = e.target as HTMLSelectElement;
+                          const into = categories.find((x) => x.id === el.value);
+                          el.value = '';
+                          if (into && window.confirm(t('confirmMergeCategory', c.name, into.name))) await mergeCategory(c.id, into.id);
+                        }}
+                      >
+                        <option value="">{t('mergeInto')}</option>
+                        {categories.filter((x) => x.id !== c.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                    )}
                     <button
                       class="danger"
                       onClick={async () => {
@@ -479,7 +512,67 @@ function CategoryManager({ categories }: { categories: Category[] }) {
           </tbody>
         </table>
       )}
+
+      <GenreManager />
     </section>
+  );
+}
+
+/** AIが作った種類の一覧。名前を変える（ほかの種類と同じ名前にすれば統合）・外す */
+function GenreManager() {
+  const list = useLive(customGenres, []) ?? [];
+  const lang = getLocale();
+  const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
+  if (list.length === 0) return null;
+  return (
+    <>
+      <h3 class="genre-manage-head">{t('genreCustom')}</h3>
+      <p class="help">{t('genreManageHelp', GENRES.map((g) => genreLabel(g, lang)).join(lang === 'ja' ? '、' : ', '))}</p>
+      <table class="cat-table">
+        <tbody>
+          {list.map((g) => (
+            <tr key={g.name}>
+              <td>
+                {editing?.from === g.name ? (
+                  <form
+                    class="inline-form"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      await renameGenre(g.name, editing.to);
+                      setEditing(null);
+                    }}
+                  >
+                    <input value={editing.to} aria-label={t('renameCategory')} list="genre-names" onInput={(e) => setEditing({ ...editing, to: (e.target as HTMLInputElement).value })} />
+                    <datalist id="genre-names">
+                      {[...GENRES.map((x) => genreLabel(x, lang)), ...list.map((x) => x.name)].map((n) => <option key={n} value={n} />)}
+                    </datalist>
+                    <button type="submit">{t('save')}</button>
+                    <button type="button" onClick={() => setEditing(null)}>{t('cancel')}</button>
+                  </form>
+                ) : (
+                  <>
+                    <strong>{g.name}</strong> <span class="muted">{t('categoryUsage', g.count)}</span>
+                  </>
+                )}
+              </td>
+              <td>
+                <div class="ops">
+                  <button onClick={() => setEditing({ from: g.name, to: g.name })}>{t('renameCategory')}</button>
+                  <button
+                    class="danger"
+                    onClick={async () => {
+                      if (window.confirm(t('confirmClearGenre', g.name))) await renameGenre(g.name, '');
+                    }}
+                  >
+                    {t('genreClear')}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
@@ -603,5 +696,62 @@ function SettingsPane({
         <DataSettings settings={settings} onApplySettings={onChange} />
       </div>
     </section>
+  );
+}
+
+/**
+ * サイドバーの1グループ（種類・カテゴリ）。見出しを押すと畳める（状態はこの端末に覚える）。
+ * 件数の多い順に limit 件まで出し、残りは「ほか N件」で開く（選んでいるものは常に出す）
+ */
+function SideGroup(props: {
+  id: string;
+  title: string;
+  limit: number;
+  items: { key: string; label: string; count: number; current: boolean; keep?: boolean; onClick: () => void }[];
+}) {
+  const store = `scrapai.side.${props.id}`;
+  const read = (k: string) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  };
+  const [open, setOpen] = useState(read(store) !== 'closed');
+  const [all, setAll] = useState(false);
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(store, open ? 'closed' : 'open');
+    } catch {
+      // 保存できなくても畳むことはできる
+    }
+  };
+  const shown = all ? props.items : props.items.filter((x, i) => i < props.limit || x.current || x.keep);
+  const rest = props.items.length - shown.length;
+  return (
+    <nav class="m-cats" aria-label={props.title}>
+      <h2>
+        <button class="side-head" aria-expanded={open} onClick={toggle}>
+          <span class="side-caret" aria-hidden="true">{open ? '▾' : '▸'}</span>
+          {props.title}
+        </button>
+      </h2>
+      {open && (
+        <>
+          {shown.map((x) => (
+            <button key={x.key} aria-current={x.current ? 'true' : undefined} onClick={x.onClick}>
+              <span class="side-label">{x.label}</span>
+              <span class="nav-count">{x.count}</span>
+            </button>
+          ))}
+          {(rest > 0 || all) && props.items.length > props.limit && (
+            <button class="side-more" onClick={() => setAll(!all)}>
+              {all ? t('sideLess') : t('sideMore', rest)}
+            </button>
+          )}
+        </>
+      )}
+    </nav>
   );
 }

@@ -258,7 +258,7 @@ check('形式違い: 件数2', db.scraps.find((s) => s.id === scrapId)?.aiAnswer
 await mg.locator('.m-detail').getByRole('button', { name: /閉じる/ }).click();
 await mg.waitForTimeout(400);
 const row = await mg.locator('.m-main').innerText();
-check('一覧: AI要約 2件 と表示', /AI要約 2件/.test(row), row.slice(0, 120));
+check('一覧: AI要約の表示では件数の印を出さない（✦ の行が印）', !/AI要約 2件/.test(row) && row.includes('段落が12回'), row.slice(0, 120));
 await mg.getByRole('button', { name: '絞り込み' }).click();
 await mg.locator('.filter-pop .filters select').nth(1).selectOption('none');
 await mg.waitForTimeout(400);
@@ -307,11 +307,13 @@ await mg.waitForTimeout(400);
 let rowText = await mg.locator('.m-main .row', { hasText: 'テスト記事' }).first().innerText();
 check('一覧: AI要約を主役に表示', rowText.includes('段落が12回繰り返される') && !rowText.includes('OGの概要文です'), rowText.replace(/\n/g, ' / '));
 check('一覧: AI要約表示では見出しもAIのものに', rowText.includes('テスト記事を整理した見出し'), rowText.replace(/\n/g, ' / '));
-check('一覧: AIの見出しには「AI」の印', (await mg.locator('.m-main .row', { hasText: '整理した見出し' }).first().locator('.ai-badge').count()) === 1 && (await mg.locator('.m-main .row', { hasText: '別の記事' }).first().locator('.ai-badge').count()) === 0);
+// v1.3.14: AIの印は1行に1つ（✦ の要約の行）。タイトルの「AI」印と件数の印は出さない
+check('一覧: AIの要約の行に ✦、AIのない行には出ない', (await mg.locator('.m-main .row', { hasText: '整理した見出し' }).first().locator('.row-excerpt.is-ai').count()) === 1 && (await mg.locator('.m-main .row', { hasText: '別の記事' }).first().locator('.row-excerpt.is-ai').count()) === 0 && (await mg.locator('.m-main .row .ai-badge').count()) === 0);
 await mg.screenshot({ path: path.join(OUT, 'p11-ai-face.png') });
 await mg.locator('.face-toggle').getByRole('button', { name: '原文' }).click();
 await mg.waitForTimeout(400);
 rowText = await mg.locator('.m-main .row', { hasText: 'テスト記事' }).first().innerText();
+check('一覧: 原文の表示ではAI要約の件数を出す', /AI要約 1件/.test(rowText), rowText.replace(/\n/g, ' / '));
 check('一覧: 原文に切り替え（全体）', rowText.includes('OGの概要文です') && !rowText.includes('整理した見出し') && !rowText.includes('段落が12回'), rowText.replace(/\n/g, ' / '));
 check('一覧: 表示の選択が記憶される', (await ext.evaluate(async () => (await chrome.storage.local.get('settings')).settings))?.listFace === 'original');
 await mg.locator('.face-toggle').getByRole('button', { name: /AI要約/ }).click();

@@ -12,8 +12,15 @@ import { copyMarkdown, copyMultiPrompt, downloadMarkdown, writeMarkdownFolder } 
 import { BulkAiMenu } from './BulkAi';
 
 /** ボタンから開く小さなメニュー。外をクリックするか Esc で閉じる */
-function Popover(props: { icon: string; label: string; disabled?: boolean; children: (close: () => void) => ComponentChildren }) {
+function Popover(props: { icon: string; label: string; disabled?: boolean; openSignal?: number; children: (close: () => void, bySignal: boolean) => ComponentChildren }) {
   const [open, setOpen] = useState(false);
+  const [bySignal, setBySignal] = useState(false); // 外からの合図で開いたか（手で開いたときは false）
+  // 外から開く合図（「この話題でノートを作る」など）
+  useEffect(() => {
+    if (!props.openSignal) return;
+    setOpen(true);
+    setBySignal(true);
+  }, [props.openSignal]);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -33,14 +40,17 @@ function Popover(props: { icon: string; label: string; disabled?: boolean; child
   }, [props.disabled]);
   return (
     <span class="pop" ref={box}>
-      <button class="bulk-btn" disabled={props.disabled} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} title={props.label} onClick={() => setOpen(!open)}>
+      <button class="bulk-btn" disabled={props.disabled} aria-haspopup="menu" aria-expanded={open} aria-label={props.label} title={props.label} onClick={() => {
+        setOpen(!open);
+        setBySignal(false);
+      }}>
         <Icon name={props.icon} size={15} />
         <span class="bulk-label">{props.label}</span>
         <span class="caret" aria-hidden="true">▾</span>
       </button>
       {open && (
         <div class="pop-list" role="menu">
-          {props.children(() => setOpen(false))}
+          {props.children(() => setOpen(false), bySignal)}
         </div>
       )}
     </span>
@@ -62,6 +72,7 @@ export function BulkBar(props: {
   onClear: () => void;
   onActiveGone: () => void;
   onOpen?: (id: string) => void; // 作ったノートを詳細で開く
+  noteRequest?: number; // 増えたら、AIメニューを「まとめてノート」で開く
 }) {
   const { selection } = props;
   const sel = props.items.filter((s) => selection.has(s.id));
@@ -170,8 +181,8 @@ export function BulkBar(props: {
         </button>
       )}
 
-      <Popover icon="spark" label={t('bulkAi')} disabled={none}>
-        {(close) => <BulkAiMenu ids={ids} close={close} onNote={setNote} onOpen={props.onOpen} />}
+      <Popover icon="spark" label={t('bulkAi')} disabled={none} openSignal={props.noteRequest}>
+        {(close, bySignal) => <BulkAiMenu ids={ids} close={close} onNote={setNote} onOpen={props.onOpen} initialMode={bySignal ? 'note' : 'each'} key={bySignal ? `n${props.noteRequest}` : 'each'} />}
       </Popover>
 
       <Popover icon="copy" label={t('bulkExport')} disabled={none}>

@@ -79,7 +79,8 @@ describe('見出しの自動反映', () => {
   beforeEach(async () => { for (const t of db.tables) await t.clear(); });
 
   it('全組み込みテンプレートが見出しを先頭に要求する', () => {
-    for (const tpl of resolveTemplates([], 'ja')) {
+    // 「分類だけ」は見出しを作らない（タイトルを変えない）
+    for (const tpl of resolveTemplates([], 'ja').filter((x) => x.id !== 'builtin-classify')) {
       expect(tpl.sections[0]).toBe('headline');
       expect(buildPrompt(tpl, { title: 'T', url: 'u', siteName: '', memo: '', createdAt: 0 }, [], 'ja')).toContain('## 見出し');
     }

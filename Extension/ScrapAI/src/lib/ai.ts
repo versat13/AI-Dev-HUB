@@ -175,6 +175,7 @@ export interface BuiltinTemplate {
   body: Record<Lang, string>;
   sections: SectionKey[]; // {{format}} に入れる見出し
   group: Exclude<RecipeGroup, 'custom'>;
+  brief?: boolean; // 資料を短くして渡す（タイトル・AI要約・本文の先頭だけ）。分類だけのときなど
 }
 
 // まとめる（ノート）のレシピ。資料は <material index="n"> で番号付きで渡すので、出典は [n] で示させる
@@ -570,6 +571,30 @@ Turn the material above into a checklist of things I should do or could try.
   },
 ];
 
+// 分類だけ（要約済みの項目向け）。本文を全部は渡さず、タイトル・AI要約・本文の先頭で判断させる
+BUILTIN_TEMPLATES.push({
+  id: 'builtin-classify',
+  group: 'understand',
+  brief: true,
+  name: { ja: '分類だけ', en: 'Classify only' },
+  sections: ['classify'],
+  body: {
+    ja: `{{source}}
+
+上の資料を分類してください。資料は一部だけなので、タイトルとAI要約から判断してかまいません。
+
+{{format}}`,
+    en: `{{source}}
+
+Classify the material above. Only part of it is included, so judging from the title and the AI summary is fine.
+
+{{format}}`,
+  },
+});
+
+/** 短くした資料（brief のレシピ）で渡す本文の文字数 */
+export const BRIEF_SOURCE_MAX = 1500;
+
 export const DEFAULT_TEMPLATE_ID = 'builtin-summary';
 
 /** 選択肢として使うテンプレート（組み込みは表示言語に合わせて展開する） */
@@ -580,6 +605,7 @@ export interface ResolvedTemplate {
   builtIn: boolean;
   sections: SectionKey[];
   group: RecipeGroup;
+  brief?: boolean;
 }
 
 /** 自作テンプレートの見出し（未指定 = 標準の見出し。旧版で作ったもの） */
@@ -591,7 +617,7 @@ export function templateSections(c: Pick<PromptTemplate, 'sections'>): SectionKe
 /** nameLang: 一覧に出す名前の言語（表示言語）、bodyLang: プロンプト本文の言語 */
 export function resolveTemplates(custom: PromptTemplate[], nameLang: Lang, bodyLang: Lang = nameLang): ResolvedTemplate[] {
   return [
-    ...[...BUILTIN_TEMPLATES, ...COMBINE_TEMPLATES].map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections, group: b.group })),
+    ...[...BUILTIN_TEMPLATES, ...COMBINE_TEMPLATES].map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections, group: b.group, brief: b.brief })),
     ...[...custom]
       .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
       .map((c) => ({ id: c.id, name: c.name, body: c.body, builtIn: false, sections: templateSections(c), group: 'custom' as const })),
@@ -745,8 +771,8 @@ export function materialsBlock(
 }
 
 export function buildPrompt(
-  tpl: Pick<ResolvedTemplate, 'body' | 'sections'>,
-  scrap: Pick<Scrap, 'title' | 'url' | 'siteName' | 'memo' | 'createdAt'>,
+  tpl: Pick<ResolvedTemplate, 'body' | 'sections' | 'brief'>,
+  scrap: Pick<Scrap, 'title' | 'url' | 'siteName' | 'memo' | 'createdAt' | 'aiExcerpt'>,
   frags: Pick<Fragment, 'fieldLabel' | 'text' | 'anchor' | 'permalink' | 'extras'>[],
   langs: Lang | PromptLangs,
   labelOf?: (label: string) => string,
@@ -754,7 +780,25 @@ export function buildPrompt(
   vocab?: Vocab, // 分類: 既存の話題・AIが作った種類（使い回させる）
 ): string {
   const l = asLangs(langs);
+  // 短くした資料: 今のAI要約（あれば）＋本文の先頭
+  if (tpl.brief && !sources) {
+    const ai = scrap.aiExcerpt ? [{ fieldLabel: 'aiSummary', text: scrap.aiExcerpt }] : [];
+    const max = (scrap.aiExcerpt?.length ?? 0) + BRIEF_SOURCE_MAX;
+    const short = [...ai, ...frags];
+    return renderPrompt(tpl, scrap, l, sourceBlock(scrap, short, l.bodyLang, labelOf, max), fragmentsBlock(scrap.url, short, l.bodyLang, labelOf, max), vocab);
+  }
   const source = sources ? materialsBlock(sources, l.bodyLang, labelOf) : sourceBlock(scrap, frags, l.bodyLang, labelOf);
+  return renderPrompt(tpl, scrap, l, source, sources ? source : fragmentsBlock(scrap.url, frags, l.bodyLang, labelOf), vocab);
+}
+
+function renderPrompt(
+  tpl: Pick<ResolvedTemplate, 'body' | 'sections'>,
+  scrap: Pick<Scrap, 'title' | 'url' | 'siteName' | 'memo'>,
+  l: PromptLangs,
+  source: string,
+  fragments: string,
+  vocab?: Vocab,
+): string {
   const vars: Record<string, string> = {
     format: formatBlock(tpl.sections, l, vocab),
     lang: l.answerLang,
@@ -763,7 +807,7 @@ export function buildPrompt(
     url: scrap.url,
     site: scrap.siteName,
     memo: scrap.memo,
-    fragments: sources ? source : fragmentsBlock(scrap.url, frags, l.bodyLang, labelOf),
+    fragments,
   };
   // 未知の {{...}} はそのまま残す
   return tpl.body.replace(/\{\{(\w+)\}\}/g, (m, k: string) => vars[k] ?? m).trim();
@@ -872,9 +916,14 @@ export function answerHeadline(a: Pick<AiAnswer, 'sections'>): string {
  * SNS投稿案などを作っても、一覧の要約が置き換わらないようにする。list は新しい順でなくてもよい
  */
 export function primaryAnswer<T extends Pick<AiAnswer, 'sections' | 'parseStatus' | 'createdAt'>>(list: T[]): T | undefined {
-  const ok = list.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt);
+  // 分類だけの回答（中身の節がない）は一覧の要約にしない
+  const ok = list.filter((a) => a.parseStatus !== 'failed' && hasContent(a)).sort((a, b) => b.createdAt - a.createdAt);
   return ok.find((a) => a.sections.some((s) => s.key === 'summary')) ?? ok[0];
 }
+
+const META_KEYS = new Set(['headline', 'jaTitle', 'classify', 'intro']);
+/** 見出し・分類のほかに中身のある回答か */
+export const hasContent = (a: Pick<AiAnswer, 'sections'>): boolean => a.sections.some((s) => !META_KEYS.has(s.key) && s.body.trim());
 
 /** 読み取れた回答のうち最新のもの（ノートの中身として見せる） */
 export function latestAnswer<T extends Pick<AiAnswer, 'parseStatus' | 'createdAt'>>(list: T[]): T | undefined {

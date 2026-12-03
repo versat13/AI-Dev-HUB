@@ -82,7 +82,7 @@ describe('プロンプト生成', () => {
     for (const b of BUILTIN_TEMPLATES) expect(b.body.en).toContain('{{source}}');
     expect(resolveTemplates([], 'en').map((x) => x.name)).toEqual([
       'Summarize', 'Key points', 'Fact-check', 'Steps to try', 'Decide', 'Translate',
-      'One-liner', 'Suggest tags', 'Q&A cards', 'Social post', 'Article outline', 'To-do list',
+      'One-liner', 'Suggest tags', 'Q&A cards', 'Social post', 'Article outline', 'To-do list', 'Classify only',
       'Digest', 'Comparison table', 'Common ground and differences', 'Research note', 'Weekly reading recap',
     ]);
   });

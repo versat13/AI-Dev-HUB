@@ -267,6 +267,21 @@ export async function deleteCategory(id: string): Promise<void> {
   });
 }
 
+/** カテゴリを統合する: from の付いた項目を into に付け替え、from を消す（似た話題が増えたとき） */
+export async function mergeCategory(fromId: string, intoId: string): Promise<void> {
+  if (fromId === intoId) return;
+  await db.transaction('rw', db.categories, db.scraps, db.tombstones, async () => {
+    if (!(await db.categories.get(intoId))) return;
+    const now = Date.now();
+    await db.scraps.where('categoryIds').equals(fromId).modify((s) => {
+      s.categoryIds = [...new Set(s.categoryIds.map((c) => (c === fromId ? intoId : c)))];
+      s.updatedAt = now;
+    });
+    await bury('categories', [fromId], now);
+    await db.categories.delete(fromId);
+  });
+}
+
 /** 並び順を1つ上／下へ動かす */
 export async function moveCategory(id: string, dir: -1 | 1): Promise<void> {
   const all = (await db.categories.toArray()).sort((a, b) => a.order - b.order);

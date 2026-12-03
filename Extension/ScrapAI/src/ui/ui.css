@@ -750,8 +750,28 @@ button.danger.solid { background: var(--err); border-color: var(--err); color: #
 @container (max-width: 560px) { .bulkbar .long { display: none; } .bulkbar .short { display: inline; } .bulk-count { min-width: 0; } .bulk-sep { margin: 0 2px; } .bulk-btn { padding: 4px 6px; } }
 
 /* v1.3.13 分類（種類・AIが作った話題） */
-.genre-tag { display: inline-block; vertical-align: 1px; margin-right: 6px; font-weight: 400; font-size: 11px; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
-.genre-tag.by-ai { border-style: dashed; }
-.genre-select { font-size: 12px; padding: 2px 6px; border-radius: 999px; max-width: 12em; }
-.genre-select.by-ai { border-style: dashed; }
-.m-cats button.ai-made::before { content: '✦'; color: var(--star); font-size: 10px; margin-right: 5px; }
+
+
+/* v1.3.14 サイドバーのグループ（畳める・多いものは「ほか」にまとめる） */
+.m-cats h2 { margin: 0 0 2px; }
+.m-cats .side-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--ink-3); cursor: pointer; border-radius: var(--radius-s); }
+.m-cats .side-head:hover { color: var(--ink-2); }
+.m-cats .side-head:focus-visible { outline: 2px solid var(--accent); }
+.side-caret { width: 10px; font-size: 9px; }
+.side-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.m-cats button.side-more { color: var(--ink-3); font-size: 12px; }
+/* 種類は箱にせず文字だけで（一覧では出典の横、詳細では選べる文字） */
+.genre-text { flex: none; color: var(--ink-2); font-size: 11.5px; }
+.genre-select { field-sizing: content; appearance: none; -webkit-appearance: none; border: none; background: transparent; padding: 2px 14px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); max-width: 11em; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 4px center, right 0 center; background-size: 4px 4px; background-repeat: no-repeat; }
+.genre-select:hover { color: var(--ink); }
+.genre-select:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+.suggest-chip { border-style: dashed; color: var(--ink-3); background: transparent; }
+.suggest-chip:hover { color: var(--ink); border-color: var(--accent); }
+.cat-pick { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: 4px; }
+.cat-add { flex-wrap: wrap; }
+.merge-select { font-size: 12px; padding: 3px 6px; max-width: 9em; }
+.ai-made-note { margin-left: 8px; font-size: 11px; color: var(--ink-3); }
+.genre-manage-head { margin: 24px 0 4px; font-size: 14px; }
+.list-head .topic-note { color: var(--accent); font-size: 12.5px; }
