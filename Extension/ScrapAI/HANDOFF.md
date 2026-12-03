@@ -14,16 +14,15 @@
 - e2e：`e2e/*.mjs`（Playwright+Chromium、localhost用host_permissionsを足した複製で実行）。ai.mjsはclipboardを代役に差し替え。
 - Webプレビュー（AI Studio用）：リポジトリ直下で `npm run dev`（ポート3000）。`src/lib/browser-shim.ts` が chrome API を代役する。拡張のビルドには含まれない。
 
-## 現在の状態（v1.3.10）
-- P0〜P6 完了（ストア申請の素材を除く）。ユニットテスト179件・e2e全通過（v1.3.10、Linux の Chrome for Testing、7本で229件）。
+## 現在の状態（v1.3.11）
+- P0〜P6 完了（ストア申請の素材を除く）。ユニットテスト185件・e2e全通過（v1.3.11、Linux の Chrome for Testing、7本で236件）。
 - AI連携：AIボタン（裏タブで入力・送信・回答取り込み）、Gemini API直接呼び出し（キーは storage.local、既定モデル gemini-3.8）、標準サービス ChatGPT/Claude/Gemini/Grok/Perplexity。
-- 直近：v1.3.10 書き出し（改善計画 D）。`lib/markdown.ts`（`scrapMarkdown`・`scrapsMarkdown`・`multiSourcePrompt`・`writeMdFiles`・`loadMdItems`）と `ui/md-export.ts`。管理画面の一括バー「書き出し」：Markdownでコピー／フォルダに .md（1件1ファイル、`meta.mdFolder` に覚える。同名ファイルは `scrapai_id` が同じなら上書き・違えば「名前 (2).md」）／1つの .md でダウンロード／まとめてプロンプトとしてコピー（`<materials>`、資料は全体で120000字を等分）。含める内容は設定 `mdExport`（URL・メモ・本文・プロパティ、AIの結果は 要約だけ/すべて/なし）。詳細の「…」に「Markdownでコピー」。v1.3.9 レシピ化（読み解く／作る、自由形式 `## 出力`）と保存文字数 20000。
+- 直近：v1.3.11 一括AI（改善計画 B）。`lib/ai-batch.ts`：進み具合は `storage.session` の `aiBatch`、1件ずつ背景の `handleAiRun` で実行し、終わりの知らせ（背景の `endJob` → `batchItemEnded`）で次へ。間隔は Gemini API 5秒・タブ 1.5秒。同じプロンプトの結果がある項目は飛ばせる。順番待ちの項目は `JobState` 'queued'（カードに「待機中」）。一括中の失敗はタブを手前に出さず残す。連絡が60秒（API 150秒）途絶えたら失敗（背景の `watchStall` と管理画面の `BatchStatus` の両方で判定）。実行中タブを閉じたら失敗。UI：一括バー「AI」（`ui/BulkAi.tsx`、プロンプト・送り先を選ぶ）と一覧上の進み具合の帯（止める／閉じる）。v1.3.10 書き出し（`lib/markdown.ts`、一括バー「書き出し」）、v1.3.9 レシピ化と保存文字数 20000。
 
 ## 次にやること（優先順）
-改善計画（2026-12-03 合意）：スクラップをAIで二次加工しやすくする。A→D→B→C の順に1段階ずつリリース（A・D 完了）。C のまとめた資料は `multiSourcePrompt` を使い回す。
-1. B 一括AI：一括バーに「AI」。選んだ複数件に同じレシピを順に実行（Gemini APIは連続、タブ方式は1件ずつ順番待ち、進み具合を表示）。
-2. C ノート：選んだ複数件を1つの資料にしてAIへ（ダイジェスト・比較表・共通点と相違点・調査ノート・週報）。結果を新しい種類の項目「ノート」として保存し、元スクラップへのリンクを持つ。ノートもまた加工・書き出しできる。
-3. 実機確認の結果を受けた修正（実際のAIサイトでの自動入力・取り込み、同期フォルダ、Gemini APIキー）。ストア申請の素材（STORE.md参照）。
+改善計画（2026-12-03 合意）：スクラップをAIで二次加工しやすくする。A→D→B→C の順に1段階ずつリリース（A・D・B 完了）。C のまとめた資料は `multiSourcePrompt` を使い回す。
+1. C ノート：選んだ複数件を1つの資料にしてAIへ（ダイジェスト・比較表・共通点と相違点・調査ノート・週報）。結果を新しい種類の項目「ノート」として保存し、元スクラップへのリンクを持つ。ノートもまた加工・書き出しできる。
+2. 実機確認の結果を受けた修正（実際のAIサイトでの自動入力・取り込み、同期フォルダ、Gemini APIキー）。ストア申請の素材（STORE.md参照）。
 
 ## 注意・落とし穴
 - Gemini APIの「AQ.」形式キーは実キーで未確認（RESTで拒否される報告あり）。Grok/Perplexityの自動検出も実サイト未確認。
@@ -41,7 +40,7 @@
 - 実際のAIサイトでの裏タブ送信・回答取り込み、実機のクリップボード、Gemini APIの実呼び出し。
 - 実機のactiveTab付与・sidePanel.open、右クリックメニュー、ショートカットキー、GitHubの既定セレクタ。
 - e2e（Windows）：パスを `fileURLToPath` に直し、利用者のターミナルで動く（v1.3.8で全通過）。クラウドのセッションでは `/usr/bin/google-chrome`（Chrome for Testing）を使えば動く：各 mjs の `channel: 'chromium'` を `executablePath: '/usr/bin/google-chrome'` に置き換えた一時コピー（e2e/ 内）で実行し、終わったら消す。
-- v1.3.9 のレシピ（作る）の結果を実際のAIが「## 出力」の形で返すかは未確認。v1.3.10 のフォルダへの書き出し（showDirectoryPicker）は e2e で確認できない（書き込みの規則はユニットテストで確認）。
+- v1.3.9 のレシピ（作る）の結果を実際のAIが「## 出力」の形で返すかは未確認。v1.3.10 のフォルダへの書き出し（showDirectoryPicker）は e2e で確認できない（書き込みの規則はユニットテストで確認）。v1.3.11 の一括AIは実際のAIサイトで未確認（ChatGPT は既定で手前に開くので、一括中は毎回タブが前に出る）。
 
 ## 作品ルール
 ### 配布（GitHub）

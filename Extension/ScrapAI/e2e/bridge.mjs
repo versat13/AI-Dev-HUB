@@ -246,6 +246,31 @@ check('手前で開く設定: タブを手前で開く', !!ns && (await ext.eval
 for (let i = 0; i < 120 && (await jobs())[out2.scrapId]?.reason !== 'not-sent'; i++) await art2.waitForTimeout(250);
 check('送信できなければ失敗(not-sent)と記録し、タブは残す', (await jobs())[out2.scrapId]?.reason === 'not-sent' && !ns.isClosed());
 
+// ===== 一括AI（v1.3.11）: 選んだ2件に同じプロンプトを1件ずつ実行する =====
+await ext.evaluate((u) => chrome.storage.local.set({ settings: { locale: 'ja', articleMaxChars: 3000, aiApplyHeadline: true, aiButtonService: 'mock', aiButtonTemplateId: 'builtin-summary', aiTemporaryChat: false,
+  aiServices: [{ id: 'mock', name: 'Mock', url: u, builtIn: false, autoSend: false, closeOnDone: true }] } }), `${base}/mockai`);
+const batch = () => ext.evaluate(async () => (await chrome.storage.session.get('aiBatch')).aiBatch ?? null);
+const started = await ext.evaluate(([a, b]) => chrome.runtime.sendMessage({ type: 'ai-batch', ids: [a, b], serviceId: 'mock', templateId: 'builtin-brief', skipExisting: true }), [out.scrapId, out2.scrapId]);
+check('一括AI: 2件で始まる', started?.ok === true && started.total === 2, JSON.stringify(started));
+await art2.waitForTimeout(300);
+const j0 = await jobs();
+check('一括AI: 1件目は処理中、2件目は順番待ち', j0[out.scrapId]?.state === 'running' && j0[out2.scrapId]?.state === 'queued', JSON.stringify([j0[out.scrapId]?.state, j0[out2.scrapId]?.state]));
+check('一括AI: 動いている間は新しく始められない', (await ext.evaluate((a) => chrome.runtime.sendMessage({ type: 'ai-batch', ids: [a], serviceId: 'mock', templateId: 'builtin-brief', skipExisting: false }), out.scrapId))?.reason === 'busy');
+for (let i = 0; i < 160 && (await batch())?.finishedAt == null; i++) await art2.waitForTimeout(250);
+const bdone = await batch();
+check('一括AI: 2件とも完了', bdone?.finishedAt != null && bdone.done === 2 && bdone.failed === 0, JSON.stringify(bdone));
+const briefs = await ext.evaluate(() => new Promise((resolve) => {
+  const open = indexedDB.open('scrapai');
+  open.onsuccess = () => {
+    open.result.transaction('aiAnswers').objectStore('aiAnswers').getAll().onsuccess = (e) => resolve(e.target.result.filter((x) => x.templateId === 'builtin-brief').map((x) => x.scrapId));
+  };
+}));
+check('一括AI: それぞれに回答を保存', briefs.length === 2 && briefs.includes(out.scrapId) && briefs.includes(out2.scrapId), JSON.stringify(briefs));
+check('一括AI: タブはすべて閉じている', !ctx.pages().some((p) => p.url().endsWith('/mockai')));
+await ext.evaluate(() => chrome.runtime.sendMessage({ type: 'ai-batch-clear' }));
+const again = await ext.evaluate(([a, b]) => chrome.runtime.sendMessage({ type: 'ai-batch', ids: [a, b], serviceId: 'mock', templateId: 'builtin-brief', skipExisting: true }), [out.scrapId, out2.scrapId]);
+check('一括AI: 結果のある項目は飛ばす', again?.ok === true && again.total === 0 && again.skipped === 2, JSON.stringify(again));
+
 await ctx.close();
 server.close();
 const failed = results.filter((r) => !r.ok);

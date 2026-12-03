@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, type Category, type MdExportOptions, type Scrap } fro
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
 import { copyMarkdown, copyMultiPrompt, downloadMarkdown, writeMarkdownFolder } from './md-export';
+import { BulkAiMenu } from './BulkAi';
 
 /** ボタンから開く小さなメニュー。外をクリックするか Esc で閉じる */
 function Popover(props: { icon: string; label: string; disabled?: boolean; children: (close: () => void) => ComponentChildren }) {
@@ -162,6 +163,10 @@ export function BulkBar(props: {
           <span class="bulk-label">{t('restore')}</span>
         </button>
       )}
+
+      <Popover icon="spark" label={t('bulkAi')} disabled={none}>
+        {(close) => <BulkAiMenu ids={ids} close={close} onNote={setNote} />}
+      </Popover>
 
       <Popover icon="copy" label={t('bulkExport')} disabled={none}>
         {(close) => (

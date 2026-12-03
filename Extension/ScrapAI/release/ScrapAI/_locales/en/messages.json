@@ -1363,5 +1363,65 @@
   },
   "mdFailed": {
     "message": "Could not export"
+  },
+  "bulkAi": {
+    "message": "AI"
+  },
+  "aiBatchService": {
+    "message": "Send to"
+  },
+  "aiBatchSkip": {
+    "message": "Skip items that already have a result for this prompt"
+  },
+  "aiBatchHelpApi": {
+    "message": "Runs one at a time without opening tabs (waits 5 seconds between items because of free-tier limits)."
+  },
+  "aiBatchHelpTab": {
+    "message": "Opens the AI service in a tab for each item, one at a time. Tabs that fail are left open so you can capture them by hand."
+  },
+  "aiBatchRun": {
+    "message": "Run on {0} selected"
+  },
+  "aiBatchStarted": {
+    "message": "Started batch AI ({0} items, {1} skipped)"
+  },
+  "aiBatchNothing": {
+    "message": "Nothing to run ({0} skipped)"
+  },
+  "aiBatchBusy": {
+    "message": "Another batch is running. Wait for it or stop it first"
+  },
+  "aiBatchNoPermission": {
+    "message": "Access to the AI service was not allowed"
+  },
+  "aiBatchBadUrl": {
+    "message": "The AI service URL is not valid (see AI settings)"
+  },
+  "aiBatchFailed": {
+    "message": "Could not start the batch"
+  },
+  "aiBatchTitle": {
+    "message": "Batch AI: {0}"
+  },
+  "aiBatchProgress": {
+    "message": "{0} / {1}"
+  },
+  "aiBatchStopping": {
+    "message": "{0} / {1} (stops after the current item)"
+  },
+  "aiBatchDone": {
+    "message": "Done {0} / {1}"
+  },
+  "aiBatchFailedCount": {
+    "message": "{0} failed"
+  },
+  "aiBatchSkipped": {
+    "message": "{0} skipped"
+  },
+  "aiBatchStop": {
+    "message": "Stop"
+  },
+  "aiQueued": {
+    "message": "Queued"
   }
 }

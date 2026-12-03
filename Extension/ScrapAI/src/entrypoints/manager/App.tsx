@@ -21,6 +21,7 @@ import { useCategories, useListData, useLive } from '@/ui/hooks';
 import { FaceToggle, ScrapList } from '@/ui/ListBrowser';
 import { AiSettings } from '@/ui/AiSettings';
 import { BulkBar } from '@/ui/BulkBar';
+import { BatchStatus } from '@/ui/BulkAi';
 import { Pager, pageSlice } from '@/ui/Pager';
 import { SiteSettings } from '@/ui/SiteSettings';
 import { SyncSettings, useAutoSync } from '@/ui/SyncSettings';
@@ -316,6 +317,7 @@ function Library(props: {
         onClear={props.clearSelection}
         onActiveGone={() => props.setActiveId(null)}
       />
+      <BatchStatus />
 
       <ScrapList
         data={props.data && { ...props.data, items: paged.items }}

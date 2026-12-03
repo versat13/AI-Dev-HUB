@@ -46,8 +46,8 @@ function AiRunButton({ scrapId, job, onRun }: { scrapId: string; job?: Job; onRu
   }, [job?.state, job?.at]);
   const stale = job?.state === 'running' && Date.now() - job.at > (job.long ? 120_000 : 30_000);
   const state = stale ? 'failed' : job?.state === 'done' && Date.now() - job.at > 10_000 ? undefined : job?.state;
-  const running = state === 'running';
-  const label = running ? t('aiRunning') : state === 'done' ? t('aiRunDone') : state === 'failed' ? t('aiRunFailed') : t('aiRun');
+  const running = state === 'running' || state === 'queued'; // queued: 一括AIの順番待ち
+  const label = state === 'queued' ? t('aiQueued') : running ? t('aiRunning') : state === 'done' ? t('aiRunDone') : state === 'failed' ? t('aiRunFailed') : t('aiRun');
   return (
     <button
       class={`ai-run${state ? ` ${state}` : ''}`}

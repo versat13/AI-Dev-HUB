@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { getServices } from '@/lib/ai';
-import { GEMINI_ORIGIN, setJob } from '@/lib/ai-run';
+import { GEMINI_ORIGIN, getGeminiKey, setJob } from '@/lib/ai-run';
 import { getSettings } from '@/lib/settings';
 import { GEMINI_API, type Settings } from '@/lib/types';
 
@@ -10,7 +10,13 @@ import { GEMINI_API, type Settings } from '@/lib/types';
  * 初回だけ許可してもらい、背景に任せる。許可の確認はクリックの直後に出す必要があるので、設定は先に読んでおく。
  */
 export async function runAi(s: Settings, scrapId: string, opts: { serviceId?: string; templateId?: string } = {}): Promise<void> {
-  const serviceId = opts.serviceId ?? s.aiButtonService;
+  const access = await ensureAiAccess(s, opts.serviceId ?? s.aiButtonService);
+  if (access !== 'ok') return void (await setJob(scrapId, { state: 'failed', reason: access }));
+  await browser.runtime.sendMessage({ type: 'ai-run', scrapId, ...opts });
+}
+
+/** 送り先（AIサービスまたは Gemini API）へのアクセスを、必要なら許可してもらう。'ok' か失敗の理由 */
+export async function ensureAiAccess(s: Settings, serviceId: string): Promise<'ok' | 'bad-url' | 'permission'> {
   let origin = GEMINI_ORIGIN;
   if (serviceId !== GEMINI_API) {
     const list = getServices(s.aiServices);
@@ -18,17 +24,26 @@ export async function runAi(s: Settings, scrapId: string, opts: { serviceId?: st
     try {
       origin = `${new URL(svc!.url).origin}/*`;
     } catch {
-      return void (await setJob(scrapId, { state: 'failed', reason: 'bad-url' })); // URLが空・書き間違い
+      return 'bad-url'; // URLが空・書き間違い
     }
   }
-  let granted = false;
   try {
-    granted = (await browser.permissions.contains({ origins: [origin] })) || (await browser.permissions.request({ origins: [origin] }));
+    if ((await browser.permissions.contains({ origins: [origin] })) || (await browser.permissions.request({ origins: [origin] }))) return 'ok';
   } catch {
-    granted = false;
+    // 許可の確認を出せなかった
   }
-  if (!granted) return void (await setJob(scrapId, { state: 'failed', reason: 'permission' }));
-  await browser.runtime.sendMessage({ type: 'ai-run', scrapId, ...opts });
+  return 'permission';
+}
+
+/** 一括AIを始める。'ok' 以外は理由（busy: 別の一括AIが動いている、no-key: Gemini APIのキーがない など） */
+export async function startAiBatch(
+  s: Settings,
+  input: { ids: string[]; serviceId: string; templateId: string; skipExisting: boolean },
+): Promise<{ ok: boolean; reason?: string; total?: number; skipped?: number }> {
+  const access = await ensureAiAccess(s, input.serviceId);
+  if (access !== 'ok') return { ok: false, reason: access };
+  if (input.serviceId === GEMINI_API && !(await getGeminiKey())) return { ok: false, reason: 'no-key' };
+  return (await browser.runtime.sendMessage({ type: 'ai-batch', ...input })) as { ok: boolean; reason?: string; total?: number; skipped?: number };
 }
 
 /** カードのAIボタンを押したときの処理 */

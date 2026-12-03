@@ -7,6 +7,7 @@
 - 2026-10-17：AI Studio用Webプレビュー（リポジトリ直下のVite＋`src/lib/browser-shim.ts`）を追加（Gemini 3.8）。拡張のビルドには影響なし
 
 ## 版ごとの詳細（2026-10-18 旧HANDOFF.mdから移動）
+- v1.3.11（2026-12-03）：改善計画 B 一括AI。`lib/ai-batch.ts`（`Batch`：queue/current/total/done/failed/skipped/failures/stopped/finishedAt。`startBatch`・`batchItemEnded`・`stopBatch`・`clearBatch`・`pickTargets`・`stalledJob`。読み書きは `locked` で直列化し、実行はロックの外で始める）。背景：メッセージ `ai-batch`/`ai-batch-stop`/`ai-batch-clear`、完了・失敗はすべて `endJob` 経由、`watchStall`（20秒ごと）、`tabs.onRemoved`（実行中タブを閉じたら 'closed'）。`handleAiJob` は一括中の失敗でタブを手前に出さない。`ai-run.ts`：`JobState` に 'queued'、`clearJobs`・`getJobs`。`ai-run-ui.ts`：`ensureAiAccess` を切り出し、`startAiBatch`（許可・Gemini キーの確認）。UI：`ui/BulkAi.tsx`（`BulkAiMenu`・`BatchStatus`・`useAiBatch`）、カードの「待機中」、アイコン spark。テスト：ai-batch.test.ts 6件（`wxt/browser` を vi.mock）、e2e bridge.mjs に7件（モックAIで2件を順に実行・飛ばす）。
 - v1.3.10（2026-12-03）：改善計画 D 書き出し。`lib/markdown.ts`：1件のMarkdown（プロパティ title/url/site/saved/tags=カテゴリ名/rating/scrapai_id → `# タイトル` → 出典 → `> メモ` → `## AI: レシピ名`（見出しは太字、節は ###、`answerBodyMarkdown`）→ `## 本文`（断片が複数なら `### 項目名 / 番号`、添え書きとURL））。複数件は `---` でつなぎプロパティなし。`multiSourcePrompt`：`<materials>` に `<material index="n">`、最後の行「上のN件の資料をもとに、」。`writeMdFiles`：同名で別内容のファイルは消さず「 (2)」。フォルダへは常にプロパティ付き。`mdFileBase` は使えない文字を空白に・80字。UI：一括バー「書き出し」（含める内容のチェックとAIの結果の3択はメニュー内、設定 `mdExport` に保存、結果は `.bulk-note` に6秒）、詳細「…」に「Markdownでコピー」。メニューの高さ上限を `min(75vh, 560px)` に。e2e ai.mjs に3件追加。
 - v1.3.9（2026-12-03）：改善計画 A「レシピ」化と保存文字数の引き上げ。`BuiltinTemplate.group`（understand/create）、`ResolvedTemplate.group`（custom も）、選択肢は `ui/TemplateSelect.tsx` の optgroup。新しい節 `output`（自由形式。`parseAnswer` はこの後ろを見出しとして読まない、`formatBlock` は「### 以下を使う」注意を足す）。組み込み追加：builtin-translate（v1.0.10で外した翻訳を同じIDで復活、見出し＋日本語訳）、builtin-oneline/tags/qa/post/outline/todo（自由形式）。自作 `PromptTemplate.sections?`（`templateSections()`、未指定は標準の見出し）、編集画面に「回答の形」。`primaryAnswer()`：一覧の aiExcerpt/aiHeadline と詳細の「AI要約」枠は要点（summary）のある最新の回答を優先。自由形式の回答は `applyToScrap` でもタイトルを置き換えない。回答カードに「結果をコピー」（`answerMarkdown()`：自由形式は出力だけ、見出し方式は `# 見出し`＋`## 節`）、レシピ名、回答の絞り込みチップ。保存文字数の既定 1000→20000（`getSettings` で保存済みの1000を置き換え）、`PROMPT_SOURCE_MAX` 30000→60000、組み込みの本文上限（記事型 8000→20000、Wikipedia 6000→20000、GitHub README 3000→20000・Issue 3000→10000、Stack Overflow 4000→10000、BUILTIN_VERSION 4）。e2e ai.mjs の名前欄セレクタを `.tpl-editor input.tpl-name` に。
 - v1.3.8：保存は http/https/file のページだけ（新しいChromeは自分の拡張ページのURLも返し、「__MSG_actionTitle__」の項目ができていた）。翻訳が使える環境ではコンパクト表示の全行に翻訳ボタン幅の空き枠 `.row-tr-slot` を置き、下段の位置をそろえる（カード表示では出さない）。
@@ -69,6 +70,7 @@
 - P3：サイト別プロファイル（X・GitHub・ふたば）、複数断片、文字数上限、ユーザー編集、要素ピッカー、サイト設定画面。
 
 ## 未確認（全件、旧HANDOFF.mdから移動）
+- v1.3.11：実際のAIサイトでの一括AI（続けてタブを開いたときの送信・取り込み、Gemini API の無料枠で5秒間隔が足りるか）、背景ページが眠ったときの見張り（管理画面を閉じているとき）。
 - v1.3.10：実機でのフォルダへの書き出し（フォルダの選択・許可の出し直し、Obsidianでのプロパティ表示）。
 - v1.3.9：実際のAIサイトが「作る」レシピで `## 見出し`＋`## 出力` の形で返すか（返さなければ原文のみで保存される）、全文翻訳が長文で途中切れしないか、20000字の資料をWebのAI入力欄へ自動入力できるか。
 - v1.3.1：ChatGPTの裏タブ送信の実機確認（効かなければ「手前で開く」が既定で働く）、Gemini APIの失敗理由（ツールチップに出る）、翻訳の失敗理由（Chrome 155での実際の原因）。

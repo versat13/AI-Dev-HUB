@@ -13,7 +13,7 @@ export const GEMINI_KEY_STORAGE = 'geminiApiKey';
 export const GEMINI_ORIGIN = 'https://generativelanguage.googleapis.com/*';
 export const JOBS_KEY = 'aiJobs';
 
-export type JobState = 'running' | 'done' | 'failed';
+export type JobState = 'queued' | 'running' | 'done' | 'failed'; // queued: 一括AIの順番待ち
 export interface Job {
   state: JobState;
   at: number;
@@ -37,6 +37,18 @@ export async function setGeminiKey(key: string): Promise<void> {
 export async function setJob(scrapId: string, job: Omit<Job, 'at'>): Promise<void> {
   const cur = ((await browser.storage.session.get(JOBS_KEY))[JOBS_KEY] as Jobs | undefined) ?? {};
   await browser.storage.session.set({ [JOBS_KEY]: { ...cur, [scrapId]: { ...job, at: Date.now() } } });
+}
+
+/** 状態を消す（一括AIを止めたとき、順番待ちのままの項目など） */
+export async function clearJobs(scrapIds: string[], only?: JobState): Promise<void> {
+  const cur = ((await browser.storage.session.get(JOBS_KEY))[JOBS_KEY] as Jobs | undefined) ?? {};
+  const next = { ...cur };
+  for (const id of scrapIds) if (!only || next[id]?.state === only) delete next[id];
+  await browser.storage.session.set({ [JOBS_KEY]: next });
+}
+
+export async function getJobs(): Promise<Jobs> {
+  return ((await browser.storage.session.get(JOBS_KEY))[JOBS_KEY] as Jobs | undefined) ?? {};
 }
 
 /** 資料（保存した断片）からプロンプトを作る。画面と同じ言語の決め方 */

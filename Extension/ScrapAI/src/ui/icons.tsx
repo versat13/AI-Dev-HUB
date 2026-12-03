@@ -20,6 +20,7 @@ const P: Record<string, string> = {
   trash: 'M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10',
   image: 'M3 4h14v12H3zM3 13l4-4 4 4 2-2 4 4M13 8h.01',
   check: 'M4 10l4 4 8-8',
+  spark: 'M10 3l1.6 5.4L17 10l-5.4 1.6L10 17l-1.6-5.4L3 10l5.4-1.6z',
   translate: 'M3 5h8M7 3v2M5 5c0 3 2 5 5 6M9 5c-1 3-3 5-6 6M12 17l3-8 3 8M13 14.5h4',
 };
 

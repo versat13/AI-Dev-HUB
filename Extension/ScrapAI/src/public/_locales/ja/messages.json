@@ -1363,5 +1363,65 @@
   },
   "mdFailed": {
     "message": "書き出せませんでした"
+  },
+  "bulkAi": {
+    "message": "AI"
+  },
+  "aiBatchService": {
+    "message": "送り先"
+  },
+  "aiBatchSkip": {
+    "message": "同じプロンプトの結果がある項目は飛ばす"
+  },
+  "aiBatchHelpApi": {
+    "message": "タブを開かずに1件ずつ実行します（無料枠の回数制限があるため5秒ずつ間を空けます）。"
+  },
+  "aiBatchHelpTab": {
+    "message": "1件ずつAIサービスのタブを開いて実行します。失敗したタブは残すので、あとで手動で取り込めます。"
+  },
+  "aiBatchRun": {
+    "message": "選んだ{0}件に実行"
+  },
+  "aiBatchStarted": {
+    "message": "一括AIを始めました（{0}件、飛ばした{1}件）"
+  },
+  "aiBatchNothing": {
+    "message": "実行する項目がありません（飛ばした{0}件）"
+  },
+  "aiBatchBusy": {
+    "message": "別の一括AIが動いています。終わるか止めてから始めてください"
+  },
+  "aiBatchNoPermission": {
+    "message": "送り先へのアクセスが許可されませんでした"
+  },
+  "aiBatchBadUrl": {
+    "message": "送り先のURLが正しくありません（AI連携の設定）"
+  },
+  "aiBatchFailed": {
+    "message": "一括AIを始められませんでした"
+  },
+  "aiBatchTitle": {
+    "message": "一括AI「{0}」"
+  },
+  "aiBatchProgress": {
+    "message": "{0} / {1}件"
+  },
+  "aiBatchStopping": {
+    "message": "{0} / {1}件（実行中の1件が終わったら止まります）"
+  },
+  "aiBatchDone": {
+    "message": "完了 {0} / {1}件"
+  },
+  "aiBatchFailedCount": {
+    "message": "失敗 {0}件"
+  },
+  "aiBatchSkipped": {
+    "message": "飛ばした {0}件"
+  },
+  "aiBatchStop": {
+    "message": "止める"
+  },
+  "aiQueued": {
+    "message": "待機中"
   }
 }

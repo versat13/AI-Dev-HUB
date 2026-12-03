@@ -11,7 +11,8 @@ import { getSettings } from '@/lib/settings';
 import { addSnapshot, cropScreenshot, type SnapRect } from '@/lib/snapshot';
 import { getServices, serviceUrl, type SectionKey } from '@/lib/ai';
 import { addAiAnswer } from '@/lib/ai-db';
-import { callGemini, getGeminiKey, pickService, promptFor, setJob } from '@/lib/ai-run';
+import { callGemini, getGeminiKey, getJobs, pickService, promptFor, setJob } from '@/lib/ai-run';
+import { batchActive, batchItemEnded, clearBatch, getBatch, stalledJob, startBatch, stopBatch, type BatchDeps } from '@/lib/ai-batch';
 import { GEMINI_API } from '@/lib/types';
 import type { AiAnswer, SaveMode, SaveOutcome, SiteProfile } from '@/lib/types';
 import { openManager, PENDING_PICK_KEY } from '@/ui/nav';
@@ -48,6 +49,13 @@ interface AiRunMessage {
   scrapId: string;
   serviceId?: string; // 省略時は設定のAIボタンの送り先（詳細画面の「聞く」からは指定する）
   templateId?: string;
+}
+interface AiBatchMessage {
+  type: 'ai-batch';
+  ids: string[];
+  serviceId: string;
+  templateId: string;
+  skipExisting: boolean;
 }
 interface AiJobMessage {
   type: 'ai-job';
@@ -224,6 +232,35 @@ async function handleAiOpen(msg: AiOpenMessage): Promise<{ ok: boolean; tabId?: 
   }
 }
 
+// ---- 一括AI（ai-batch.ts）。1件の実行は handleAiRun と同じ。終わりの知らせで次へ進む ----
+const batchDeps: BatchDeps = {
+  run: async (scrapId, serviceId, templateId) => {
+    await handleAiRun({ type: 'ai-run', scrapId, serviceId, templateId });
+    void watchStall(scrapId);
+  },
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+};
+
+/**
+ * 一括AIの見張り: タブからの定期連絡（8秒ごと）が途絶えた項目は失敗にして次へ進む（タブの再読み込みなどで止まったとき）。
+ * 背景ページが眠ると止まるので、管理画面の進み具合の表示も同じ判定をする（stalledJob）
+ */
+async function watchStall(scrapId: string): Promise<void> {
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 20_000));
+    const b = await getBatch();
+    if (!batchActive(b) || b.current !== scrapId) return;
+    const job = (await getJobs())[scrapId];
+    if (job && stalledJob(job)) return void (await endJob(scrapId, 'failed', 'stalled', job.tabId));
+  }
+}
+
+/** 1件の終わり（完了・失敗）を記録し、一括AIの途中なら次へ進める */
+async function endJob(scrapId: string, state: 'done' | 'failed', reason?: string, tabId?: number): Promise<void> {
+  await setJob(scrapId, { state, reason, tabId });
+  void batchItemEnded(scrapId, state === 'done', reason, batchDeps);
+}
+
 async function handleAiAnswer(msg: AiAnswerMessage, tabId?: number): Promise<{ ok: boolean }> {
   try {
     if (!msg.raw?.trim() || !(await db.scraps.get(msg.scrapId))) return { ok: false };
@@ -237,7 +274,7 @@ async function handleAiAnswer(msg: AiAnswerMessage, tabId?: number): Promise<{ o
       applyToScrap: settings.aiApplyHeadline,
     });
     if (msg.auto) {
-      await setJob(msg.scrapId, { state: 'done' });
+      await endJob(msg.scrapId, 'done');
       // 成功したらタブを閉じる（サービスごとの設定）
       const svc = getServices(settings.aiServices).find((s) => s.id === msg.service);
       if (tabId != null && svc?.closeOnDone !== false) await browser.tabs.remove(tabId).catch(() => undefined);
@@ -252,7 +289,7 @@ async function handleAiAnswer(msg: AiAnswerMessage, tabId?: number): Promise<{ o
 async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
   const settings = await getSettings();
   const fail = async (reason: string) => {
-    await setJob(msg.scrapId, { state: 'failed', reason });
+    await endJob(msg.scrapId, 'failed', reason);
     return { ok: false };
   };
   try {
@@ -273,7 +310,7 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
         expected: built.tpl.sections,
         applyToScrap: settings.aiApplyHeadline,
       });
-      await setJob(msg.scrapId, { state: 'done' });
+      await endJob(msg.scrapId, 'done');
       return { ok: true };
     }
 
@@ -321,9 +358,13 @@ async function handleAiJob(msg: AiJobMessage, tabId?: number): Promise<void> {
   const prev = ((await browser.storage.session.get('aiJobs')).aiJobs as Record<string, { tabId?: number; state?: string }> | undefined)?.[msg.scrapId];
   // 定期連絡は、すでに完了・失敗と決まったものを上書きしない
   if (msg.state === 'running' && prev?.state && prev.state !== 'running') return;
-  await setJob(msg.scrapId, { state: msg.state, reason: msg.reason, tabId: tabId ?? prev?.tabId });
+  // 一括AIの途中の失敗はタブを手前に出さない（次の項目へ進む。タブは残すので、あとで手動で取り込める）
+  const b = await getBatch();
+  const inBatch = batchActive(b) && b.current === msg.scrapId;
   const id = tabId ?? prev?.tabId;
-  if (msg.state === 'failed' && id != null) {
+  if (msg.state === 'running') await setJob(msg.scrapId, { state: msg.state, reason: msg.reason, tabId: id });
+  else await endJob(msg.scrapId, msg.state, msg.reason, id);
+  if (msg.state === 'failed' && id != null && !inBatch) {
     const tab = await browser.tabs.update(id, { active: true }).catch(() => undefined);
     if (tab?.windowId != null) await browser.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
   }
@@ -432,6 +473,15 @@ export default defineBackground(() => {
         .catch(() => undefined);
     }
   });
+  // 一括AIで実行中のタブを閉じられたら、その項目は失敗として次へ進む
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void (async () => {
+      const b = await getBatch();
+      if (!batchActive(b) || !b.current) return;
+      const job = (await getJobs())[b.current];
+      if (job?.state === 'running' && job.tabId === tabId) await endJob(b.current, 'failed', 'closed', tabId);
+    })();
+  });
   browser.permissions.onAdded.addListener(() => void setupContextMenu().catch(() => undefined));
   browser.permissions.onRemoved.addListener(() => void setupContextMenu().catch(() => undefined));
   browser.storage.onChanged.addListener((changes, area) => {
@@ -456,6 +506,19 @@ export default defineBackground(() => {
     }
     if (type === 'ai-run') {
       handleAiRun(message as AiRunMessage).then(sendResponse);
+      return true;
+    }
+    if (type === 'ai-batch') {
+      const m = message as AiBatchMessage;
+      startBatch(m, batchDeps).then(sendResponse);
+      return true;
+    }
+    if (type === 'ai-batch-stop') {
+      stopBatch(batchDeps).then(() => sendResponse({ ok: true }));
+      return true;
+    }
+    if (type === 'ai-batch-clear') {
+      clearBatch().then(() => sendResponse({ ok: true }));
       return true;
     }
     if (type === 'ai-job') {
