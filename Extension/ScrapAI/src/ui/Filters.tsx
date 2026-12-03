@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { t } from '@/lib/i18n';
-import { DEFAULT_PARAMS, isFiltered, type ListParams, type SortField, type SortKey, type ViewMode } from '@/lib/query';
+import { getLocale, t } from '@/lib/i18n';
+import { genreLabel } from '@/lib/classify';
+import { DEFAULT_PARAMS, GENRE_NONE, isFiltered, type ListParams, type SortField, type SortKey, type ViewMode } from '@/lib/query';
 import type { Category } from '@/lib/types';
 
 export function SearchBox({ value, onInput }: { value: string; onInput: (v: string) => void }) {
@@ -143,7 +144,7 @@ export function ActiveFilters({ params, onChange, categories, hide = [] }: {
   params: ListParams;
   onChange: (next: ListParams) => void;
   categories: Category[];
-  hide?: ('view' | 'category')[]; // 管理タブではサイドバーで分かるので出さない
+  hide?: ('view' | 'category' | 'genre')[]; // 管理タブではサイドバーで分かるので出さない
 }) {
   if (!isFiltered(params)) return null;
   const chips: { key: string; label: string; clear: Partial<ListParams> }[] = [];
@@ -154,6 +155,9 @@ export function ActiveFilters({ params, onChange, categories, hide = [] }: {
   if (params.category !== 'any' && !hide.includes('category')) {
     const name = params.category === 'none' ? t('categoryNone') : categories.find((c) => c.id === params.category)?.name ?? '?';
     chips.push({ key: 'cat', label: name, clear: { category: 'any' } });
+  }
+  if (params.genre && !hide.includes('genre')) {
+    chips.push({ key: 'genre', label: params.genre === GENRE_NONE ? t('genreNone') : genreLabel(params.genre, getLocale()), clear: { genre: '' } });
   }
   if (params.domain) chips.push({ key: 'domain', label: params.domain, clear: { domain: '' } });
   if (params.ai === 'has') chips.push({ key: 'ai', label: t('filterAiHas'), clear: { ai: 'any' } });

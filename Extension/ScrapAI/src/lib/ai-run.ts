@@ -3,6 +3,7 @@ import { buildPrompt, getServices, promptLangs, resolveTemplates, type ResolvedT
 import { listCustomTemplates } from './ai-db';
 import { listFragments, db } from './db';
 import { isNote, noteSources } from './notes';
+import { loadVocab } from './classify-db';
 import { getLocale, resolveLocale, setLocale } from './i18n';
 import type { AiServiceCfg, Settings } from './types';
 import { fragLabel } from '../ui/format';
@@ -69,7 +70,7 @@ export async function promptFor(
   const frags = await listFragments(scrapId);
   // ノートは元の項目たちを資料にする
   const sources = isNote(scrap) ? await noteSources(scrap) : undefined;
-  return { prompt: buildPrompt(tpl, scrap, frags, langs, (l) => fragLabel(l, langs.bodyLang), sources), tpl };
+  return { prompt: buildPrompt(tpl, scrap, frags, langs, (l) => fragLabel(l, langs.bodyLang), sources, await loadVocab()), tpl };
 }
 
 /** Gemini API のキーとして明らかにおかしい（途中に空白や改行がある・極端に短い）か。形式（AIza / AQ.）は決め打ちしない */

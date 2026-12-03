@@ -6,6 +6,9 @@ export interface Scrap {
   id: string;
   kind?: 'note'; // ノート: 複数の項目をまとめてAIに渡した結果（url は空、資料は sourceIds の項目）
   sourceIds?: string[]; // ノートの元の項目
+  genre?: string; // 種類（classify.ts の GenreKey、またはAIが作った名前）
+  genreBy?: 'ai' | 'user'; // 種類を決めたのは誰か（手で決めたものはAIが書き換えない）
+  aiTopics?: string[]; // AIが答えた話題（カテゴリを手で付けていた項目では、付けずにここに残す）
   url: string; // 保存時の元URL（書き換えない）
   normalizedUrl: string; // 重複検出キー
   title: string;
@@ -77,6 +80,7 @@ export interface AiAnswer {
 export interface Category {
   id: string;
   name: string;
+  ai?: boolean; // AIが話題として作った
   color?: string;
   order: number;
   createdAt: number;

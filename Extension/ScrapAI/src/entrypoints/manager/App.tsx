@@ -7,8 +7,8 @@ import {
   moveCategory,
   renameCategory,
 } from '@/lib/db';
-import { t } from '@/lib/i18n';
-import { DEFAULT_PARAMS, type ListParams } from '@/lib/query';
+import { getLocale, t } from '@/lib/i18n';
+import { DEFAULT_PARAMS, GENRE_NONE, type ListParams } from '@/lib/query';
 import { setSettings } from '@/lib/settings';
 import type { Category, Settings } from '@/lib/types';
 import { applyLocale, applyTheme } from '@/ui/boot';
@@ -21,6 +21,7 @@ import { useCategories, useListData, useLive } from '@/ui/hooks';
 import { FaceToggle, ScrapList } from '@/ui/ListBrowser';
 import { AiSettings } from '@/ui/AiSettings';
 import { BulkBar } from '@/ui/BulkBar';
+import { GENRES, genreLabel, isGenreKey } from '@/lib/classify';
 import { BatchStatus } from '@/ui/BulkAi';
 import { Pager, pageSlice } from '@/ui/Pager';
 import { SiteSettings } from '@/ui/SiteSettings';
@@ -69,13 +70,22 @@ export function App({ initial }: { initial: Settings }) {
       let active = 0;
       let archived = 0;
       const byCat = new Map<string, number>();
+      const byGenre = new Map<string, number>(); // 種類ごと（GENRE_NONE = 種類なし）
       await db.scraps.each((s) => {
         if (s.archivedAt != null) return void archived++;
         active++;
         s.categoryIds.forEach((c) => byCat.set(c, (byCat.get(c) ?? 0) + 1));
+        const g = s.genre || GENRE_NONE;
+        byGenre.set(g, (byGenre.get(g) ?? 0) + 1);
       });
-      return { active, archived, byCat };
-    }, []) ?? { active: 0, archived: 0, byCat: new Map<string, number>() };
+      return { active, archived, byCat, byGenre };
+    }, []) ?? { active: 0, archived: 0, byCat: new Map<string, number>(), byGenre: new Map<string, number>() };
+  // 種類の並び: 決まった7つ（ある分だけ）→ AIが作った種類（多い順）→ 種類なし
+  const genreList = [
+    ...GENRES.filter((g) => counts.byGenre.has(g)),
+    ...[...counts.byGenre.entries()].filter(([g]) => !isGenreKey(g) && g !== GENRE_NONE).sort((a, b) => b[1] - a[1]).map(([g]) => g),
+    ...(counts.byGenre.has(GENRE_NONE) ? [GENRE_NONE] : []),
+  ];
 
   // ポップアップなどから #scrap=<id> 付きで開かれたとき
   useEffect(() => {
@@ -138,6 +148,26 @@ export function App({ initial }: { initial: Settings }) {
           </button>
         </nav>
 
+        {genreList.length > 1 && (
+          <nav class="m-cats m-genres" aria-label={t('genres')}>
+            <h2>{t('genres')}</h2>
+            {genreList.map((g) => (
+              <button
+                key={g}
+                class={isGenreKey(g) || g === GENRE_NONE ? '' : 'ai-made'}
+                aria-current={section === 'library' && params.genre === g ? 'true' : undefined}
+                onClick={() => {
+                  setSection('library');
+                  changeParams({ ...params, genre: params.genre === g ? '' : g });
+                }}
+              >
+                {g === GENRE_NONE ? t('genreNone') : genreLabel(g, getLocale())}
+                <span class="nav-count">{counts.byGenre.get(g) ?? 0}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+
         {categories.length > 0 && (
           <nav class="m-cats" aria-label={t('categories')}>
             <h2>{t('categories')}</h2>
@@ -149,6 +179,8 @@ export function App({ initial }: { initial: Settings }) {
                   setSection('library');
                   changeParams({ ...params, category: params.category === c.id ? 'any' : c.id });
                 }}
+                class={c.ai ? 'ai-made' : ''}
+                title={c.ai ? t('categoryByAi') : undefined}
               >
                 {c.name}
                 <span class="nav-count">{counts.byCat.get(c.id) ?? 0}</span>
@@ -293,7 +325,7 @@ function Library(props: {
       )}
       <div class="list-head">
         <span class="count" aria-live="polite">{props.data ? t('itemCount', props.data.items.length) : ''}</span>
-        <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view', 'category']} />
+        <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view', 'category', 'genre']} />
         <span class="spacer" />
         <button
           class="toggle bulk-btn"

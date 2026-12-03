@@ -30,6 +30,7 @@ import { getGeminiKey } from '@/lib/ai-run';
 import { Icon } from './icons';
 import { TemplateOptions, forSingle } from './TemplateSelect';
 import { noteSources } from '@/lib/notes';
+import { loadVocab } from '@/lib/classify-db';
 
 const SERVICE_NAMES: Record<string, string> = { ...Object.fromEntries(AI_SERVICES.map((s) => [s.id, s.name])), 'gemini-api': 'Gemini API' };
 
@@ -170,7 +171,8 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const tpl = templates.find((x) => x.id === templateId) ?? templates[0]!;
   const used = frags.filter((f) => !excluded.has(f.id));
   // 資料の項目名（本文・投稿者など）もプロンプトの言語にそろえる
-  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined);
+  const vocab = useLive(loadVocab, []); // 分類で使い回させる既存の話題・種類
+  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined, vocab ?? undefined);
 
   async function chooseTemplate(id: string) {
     setTemplateId(id);

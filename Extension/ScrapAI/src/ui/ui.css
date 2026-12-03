@@ -748,3 +748,10 @@ button.danger.solid { background: var(--err); border-color: var(--err); color: #
 @container (max-width: 860px) { .bulk-label { display: none; } }
 .bulkbar .short { display: none; }
 @container (max-width: 560px) { .bulkbar .long { display: none; } .bulkbar .short { display: inline; } .bulk-count { min-width: 0; } .bulk-sep { margin: 0 2px; } .bulk-btn { padding: 4px 6px; } }
+
+/* v1.3.13 分類（種類・AIが作った話題） */
+.genre-tag { display: inline-block; vertical-align: 1px; margin-right: 6px; font-weight: 400; font-size: 11px; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.genre-tag.by-ai { border-style: dashed; }
+.genre-select { font-size: 12px; padding: 2px 6px; border-radius: 999px; max-width: 12em; }
+.genre-select.by-ai { border-style: dashed; }
+.m-cats button.ai-made::before { content: '✦'; color: var(--star); font-size: 10px; margin-right: 5px; }

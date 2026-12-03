@@ -1,5 +1,6 @@
 import { answerExcerpt, answerHeadline, isFreeForm, latestAnswer, parseAnswer, primaryAnswer, type SectionKey } from './ai';
 import { bury, db } from './db';
+import { applyClassify } from './classify-db';
 import type { AiAnswer, Fragment, PromptTemplate } from './types';
 
 // AI回答とユーザー作成テンプレートの保存。原資料（scraps / fragments）は書き換えない。
@@ -52,6 +53,8 @@ export async function addAiAnswer(input: {
     await db.aiAnswers.add(answer);
     await refreshCount(input.scrapId, now);
   });
+  // 分類（種類と話題）があれば項目に付ける。失敗しても回答の保存は取り消さない
+  if (answer.parseStatus !== 'failed') await applyClassify(input.scrapId, answer, now).catch(() => undefined);
   // ノートは仮のタイトルなので、回答の見出しを必ずタイトルにする（設定・レシピの形にかかわらず）
   const note = (await db.scraps.get(input.scrapId))?.kind === 'note';
   if (note) return { ...answer, applied: await applyAnswer(input.scrapId, { title: answerParts(answer).title, body: '' }, now) };

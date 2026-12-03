@@ -1477,5 +1477,29 @@
   },
   "clearSelectionShort": {
     "message": "解除"
+  },
+  "genres": {
+    "message": "種類"
+  },
+  "genre": {
+    "message": "種類"
+  },
+  "genreNone": {
+    "message": "種類なし"
+  },
+  "genreByAi": {
+    "message": "種類（AIが付けました。選び直すと、以後はAIが書き換えません）"
+  },
+  "genreCustom": {
+    "message": "AIが作った種類"
+  },
+  "genreNew": {
+    "message": "新しい種類…"
+  },
+  "genreNewPrompt": {
+    "message": "新しい種類の名前"
+  },
+  "categoryByAi": {
+    "message": "AIが話題として作ったカテゴリ"
   }
 }

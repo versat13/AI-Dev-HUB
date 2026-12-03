@@ -2,6 +2,9 @@ import type { Scrap } from './types';
 
 // 一覧の検索・絞り込み・並び替え（仕様書5章）。DBに依存しない純粋関数にしてテストしやすくする。
 
+/** 種類の絞り込みで「種類なし」を表す値（AIが作る種類の名前は ! で始まらない） */
+export const GENRE_NONE = '!none';
+
 export type ViewMode = 'active' | 'archived' | 'all';
 export type SortField = 'created' | 'updated' | 'stars' | 'title' | 'domain';
 export type SortKey = `${SortField}-${'asc' | 'desc'}`;
@@ -14,6 +17,7 @@ export interface ListParams {
   rating: 'any' | 'unrated' | 1 | 2 | 3 | 4 | 5; // 数値は「N以上」
   pinnedOnly: boolean;
   category: 'any' | 'none' | (string & {}); // 'none' = 未分類、それ以外はカテゴリID
+  genre: string; // 種類: '' = すべて、GENRE_NONE = 種類なし、それ以外は種類（classify.ts）
   sort: SortKey;
   pinnedFirst: boolean;
 }
@@ -26,6 +30,7 @@ export const DEFAULT_PARAMS: ListParams = {
   rating: 'any',
   pinnedOnly: false,
   category: 'any',
+  genre: '',
   sort: 'created-desc',
   pinnedFirst: true,
 };
@@ -37,6 +42,7 @@ export function isFiltered(p: ListParams): boolean {
     p.rating !== 'any' ||
     p.pinnedOnly ||
     p.category !== 'any' ||
+    p.genre !== '' ||
     p.view !== 'active'
   );
 }
@@ -91,6 +97,7 @@ export function filterScraps(
     if (p.category !== 'any' && p.category !== 'none' && !s.categoryIds.includes(p.category)) {
       return false;
     }
+    if (p.genre === GENRE_NONE ? !!s.genre : p.genre && s.genre !== p.genre) return false;
     return matchesQuery(s, p.q, fragText);
   });
 

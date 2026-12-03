@@ -1,3 +1,4 @@
+import { classifyGuide, type Vocab } from './classify';
 import { makeExcerpt } from './text';
 import type { AiAnswer, AiServiceCfg, Fragment, PromptTemplate, Scrap } from './types';
 
@@ -23,7 +24,8 @@ export type SectionKey =
   | 'alternatives'
   | 'verdict'
   | 'translation'
-  | 'output';
+  | 'output'
+  | 'classify';
 
 interface SectionDef {
   key: SectionKey;
@@ -128,6 +130,13 @@ export const SECTIONS: SectionDef[] = [
     aliases: ['本文の日本語訳', '翻訳', '和訳', '日本語訳本文', '訳文', 'japanese translation', 'translation'],
   },
   {
+    // v1.3.13: 種類と話題（classify.ts）。書き方はプロンプトの「分類のしかた」で指示する
+    key: 'classify',
+    title: { ja: '分類', en: 'Classification' },
+    hint: { ja: '「種類: 」と「話題: 」の2行。下の「分類のしかた」のとおりに', en: 'two lines, "Type: " and "Topics: ", as described under "How to classify" below' },
+    aliases: ['カテゴリ', 'カテゴリー', '分類', 'category', 'categories', 'classification'],
+  },
+  {
     // 自由形式のレシピ用。この見出しより後ろは見出しとして読まず、全部を成果物として保存する
     key: 'output',
     title: { ja: '出力', en: 'Output' },
@@ -147,7 +156,7 @@ export const isFreeForm = (keys: readonly string[]): boolean => keys.includes('o
 
 // 「要約と検証」と自作テンプレートで使う標準の見出し。判断用の節と、旧版の「日本語訳」は含めない
 export const ALL_SECTION_KEYS: SectionKey[] = [
-  'headline', 'summary', 'usefulness', 'facts', 'unverified', 'prerequisites', 'firstStep', 'nextPrompt', 'sources',
+  'headline', 'summary', 'usefulness', 'facts', 'unverified', 'prerequisites', 'firstStep', 'nextPrompt', 'sources', 'classify',
 ];
 
 export function sectionTitle(key: string, lang: Lang): string {
@@ -247,7 +256,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
     id: 'builtin-summary',
     group: 'understand',
     name: { ja: '要約', en: 'Summarize' },
-    sections: ['headline', 'summary', 'usefulness', 'nextPrompt', 'sources'],
+    sections: ['headline', 'summary', 'usefulness', 'nextPrompt', 'sources', 'classify'],
     body: {
       ja: `あなたは、あとで読み返す人のために資料を要約する編集者です。
 
@@ -275,7 +284,7 @@ Summarize the material above so that it can be recalled in five seconds when loo
     id: 'builtin-brief',
     group: 'understand',
     name: { ja: '要点抽出', en: 'Key points' },
-    sections: ['headline', 'summary'],
+    sections: ['headline', 'summary', 'classify'],
     body: {
       ja: `{{source}}
 
@@ -297,7 +306,7 @@ Pull exactly three key points out of the material above.
     id: 'builtin-verify',
     group: 'understand',
     name: { ja: '情報の精査', en: 'Fact-check' },
-    sections: ['headline', 'summary', 'facts', 'unverified', 'sources'],
+    sections: ['headline', 'summary', 'facts', 'unverified', 'sources', 'classify'],
     body: {
       ja: `あなたは慎重なファクトチェッカーです。
 
@@ -325,7 +334,7 @@ Check how far the claims in the material above can be trusted.
     id: 'builtin-try',
     group: 'understand',
     name: { ja: '手順確認', en: 'Steps to try' },
-    sections: ['headline', 'prerequisites', 'steps', 'firstStep', 'unverified', 'sources'],
+    sections: ['headline', 'prerequisites', 'steps', 'firstStep', 'unverified', 'sources', 'classify'],
     body: {
       ja: `あなたは丁寧な技術コーチです。
 
@@ -353,7 +362,7 @@ Turn the material above into steps I can follow to try it myself.
     id: 'builtin-decide',
     group: 'understand',
     name: { ja: '導入判断', en: 'Decide' },
-    sections: ['headline', 'summary', 'pros', 'risks', 'alternatives', 'verdict', 'sources'],
+    sections: ['headline', 'summary', 'pros', 'risks', 'alternatives', 'verdict', 'sources', 'classify'],
     body: {
       ja: `あなたは率直な相談相手です。
 
@@ -653,7 +662,7 @@ const FREE_NOTE = {
   en: (out: string) => `- Under the "${out}" heading, write the deliverable asked for above, in the form asked for. If you need headings there, use ### or deeper.`,
 };
 
-export function formatBlock(keys: SectionKey[], langs: Lang | PromptLangs): string {
+export function formatBlock(keys: SectionKey[], langs: Lang | PromptLangs, vocab?: Vocab): string {
   const { bodyLang, headLang, answerLang } = asLangs(langs);
   const free = isFreeForm(keys) ? `\n${FREE_NOTE[bodyLang](SECTIONS.find((x) => x.key === 'output')!.title[headLang])}` : '';
   const heads = keys
@@ -663,7 +672,8 @@ export function formatBlock(keys: SectionKey[], langs: Lang | PromptLangs): stri
       return `## ${s.title[headLang]}\n${hint}`;
     })
     .join('\n\n');
-  return `${RULES[bodyLang](answerLang)}${free}\n\n\`\`\`markdown\n${heads}\n\`\`\``;
+  const cls = keys.includes('classify') ? `\n\n${classifyGuide(bodyLang, headLang, vocab)}` : '';
+  return `${RULES[bodyLang](answerLang)}${free}${cls}\n\n\`\`\`markdown\n${heads}\n\`\`\``;
 }
 
 const esc = (v: string) => v.replace(/"/g, "'");
@@ -741,11 +751,12 @@ export function buildPrompt(
   langs: Lang | PromptLangs,
   labelOf?: (label: string) => string,
   sources?: Parameters<typeof materialsBlock>[0], // ノート: 元の項目たち（あれば、これを資料にする）
+  vocab?: Vocab, // 分類: 既存の話題・AIが作った種類（使い回させる）
 ): string {
   const l = asLangs(langs);
   const source = sources ? materialsBlock(sources, l.bodyLang, labelOf) : sourceBlock(scrap, frags, l.bodyLang, labelOf);
   const vars: Record<string, string> = {
-    format: formatBlock(tpl.sections, l),
+    format: formatBlock(tpl.sections, l, vocab),
     lang: l.answerLang,
     source,
     title: scrap.title,
@@ -834,7 +845,8 @@ export function parseAnswer(raw: string, expected: SectionKey[] = ALL_SECTION_KE
     .filter((s) => s.body || s.key !== 'intro');
   const known = new Set(sections.map((s) => s.key).filter((k) => k !== 'intro'));
   if (known.size === 0) return { sections: [], parseStatus: 'failed' };
-  const complete = expected.every((k) => known.has(k));
+  // 分類は付け足しの情報なので、なくても「一部だけ」にしない（AIが省いたり、古い回答を貼ったりしたとき）
+  const complete = expected.filter((k) => k !== 'classify').every((k) => known.has(k));
   return { sections, parseStatus: complete ? 'ok' : 'partial' };
 }
 

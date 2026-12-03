@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { t } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
+import { genreLabel } from '@/lib/classify';
 import type { Category, Density, Scrap, Settings } from '@/lib/types';
 import { formatDateTime } from './format';
 import type { Job } from '@/lib/ai-run';
@@ -106,6 +107,7 @@ export function ScrapRow(p: ScrapRowProps) {
               📌
             </span>
           )}
+          {s.genre && <span class={`genre-tag${s.genreBy === 'ai' ? ' by-ai' : ''}`}>{genreLabel(s.genre, getLocale())}</span>}
           {view.aiTitle && (
             <span class="ai-badge" title={t('aiTitleBadge')}>
               AI

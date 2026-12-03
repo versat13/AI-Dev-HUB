@@ -1477,5 +1477,29 @@
   },
   "clearSelectionShort": {
     "message": "Clear"
+  },
+  "genres": {
+    "message": "Types"
+  },
+  "genre": {
+    "message": "Type"
+  },
+  "genreNone": {
+    "message": "No type"
+  },
+  "genreByAi": {
+    "message": "Type (set by the AI; once you change it, the AI will not overwrite it)"
+  },
+  "genreCustom": {
+    "message": "Types made by the AI"
+  },
+  "genreNew": {
+    "message": "New type…"
+  },
+  "genreNewPrompt": {
+    "message": "Name of the new type"
+  },
+  "categoryByAi": {
+    "message": "Category the AI made as a topic"
   }
 }

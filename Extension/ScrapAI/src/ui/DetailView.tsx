@@ -24,6 +24,8 @@ import { Icon, SourceMark } from './icons';
 import { useCategories, useLive } from './hooks';
 import { copyMarkdown } from './md-export';
 import { copyText } from './clipboard';
+import { GENRES, genreLabel, isGenreKey } from '@/lib/classify';
+import { setGenre } from '@/lib/classify-db';
 import { getSettings } from '@/lib/settings';
 
 // 詳細のタブは項目を切り替えても保つ（同じ画面を開いている間だけ）
@@ -251,6 +253,7 @@ export function DetailView(props: {
         </p>
 
         <div class="detail-tags">
+          {!isNote && <GenreSelect scrap={scrap} />}
           <div class="rating" role="group" aria-label={t('rating')}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
@@ -434,5 +437,42 @@ function NoteBody(props: { scrap: Scrap; answers: AiAnswer[]; onOpen?: (id: stri
         })}
       </ol>
     </div>
+  );
+}
+
+/** 種類を選ぶ（決まった7つ・AIが作った種類・新しく入力）。手で選んだものはAIが書き換えない */
+function GenreSelect({ scrap }: { scrap: Scrap }) {
+  const lang = getLocale();
+  const custom = useLive(async () => {
+    const set = new Set<string>();
+    await db.scraps.each((s) => s.genre && !isGenreKey(s.genre) && set.add(s.genre));
+    return [...set].sort();
+  }, []) ?? [];
+  const NEW = '!new';
+  return (
+    <select
+      class={`genre-select${scrap.genreBy === 'ai' ? ' by-ai' : ''}`}
+      aria-label={t('genre')}
+      title={scrap.genreBy === 'ai' ? t('genreByAi') : t('genre')}
+      value={scrap.genre ?? ''}
+      onChange={async (e) => {
+        const el = e.target as HTMLSelectElement;
+        let v: string | null = el.value || null;
+        if (v === NEW) {
+          v = window.prompt(t('genreNewPrompt'))?.trim().replace(/^!+/, '').slice(0, 16) || null;
+          if (!v) return void (el.value = scrap.genre ?? '');
+        }
+        await setGenre([scrap.id], v);
+      }}
+    >
+      <option value="">{t('genreNone')}</option>
+      {GENRES.map((g) => <option key={g} value={g}>{genreLabel(g, lang)}</option>)}
+      {custom.length > 0 && (
+        <optgroup label={t('genreCustom')}>
+          {custom.map((g) => <option key={g} value={g}>{g}</option>)}
+        </optgroup>
+      )}
+      <option value={NEW}>{t('genreNew')}</option>
+    </select>
   );
 }

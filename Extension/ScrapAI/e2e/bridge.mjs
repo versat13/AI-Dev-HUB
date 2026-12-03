@@ -46,7 +46,7 @@ const pages = {
         setTimeout(() => {
           const bot = document.createElement('div'); bot.className = 'msg bot';
           bot.innerHTML = '<pre><code></code></pre>';
-          bot.querySelector('code').textContent = '## Headline\\nモックAIの見出し\\n## Key points\\n- 取り込みの確認\\n## Usefulness\\nテスト\\n## Prompt for the next AI\\n続けて\\n## Source URLs\\nhttp://localhost/';
+          bot.querySelector('code').textContent = '## Headline\\nモックAIの見出し\\n## Key points\\n- 取り込みの確認\\n## Usefulness\\nテスト\\n## Prompt for the next AI\\n続けて\\n## Source URLs\\nhttp://localhost/\\n## Classification\\nType: Explainer\\nTopics: テスト話題';
           document.getElementById('log').appendChild(bot);
         }, 600);
       };
@@ -226,6 +226,19 @@ const after = await ext.evaluate(() => new Promise((resolve) => {
 const a2 = after.answers.find((a) => a.scrapId === out2.scrapId);
 check('AIボタン: 回答を保存（サービスは mock、見出しも置換）', !!a2 && a2.service === 'mock' && a2.parseStatus === 'ok' && after.scraps.find((x) => x.id === out2.scrapId)?.title === 'モックAIの見出し');
 check('AIボタン: 完了と記録される', (await jobs())[out2.scrapId]?.state === 'done');
+// 分類（v1.3.13）: 回答の「分類」から種類と話題（カテゴリ）を付ける
+const cls = await ext.evaluate((id) => new Promise((resolve) => {
+  const open = indexedDB.open('scrapai');
+  open.onsuccess = () => {
+    const tx = open.result.transaction(['scraps', 'categories'], 'readonly');
+    const o = {};
+    tx.objectStore('scraps').get(id).onsuccess = (e) => (o.scrap = e.target.result);
+    tx.objectStore('categories').getAll().onsuccess = (e) => (o.cats = e.target.result);
+    tx.oncomplete = () => resolve(o);
+  };
+}), out2.scrapId);
+const topicCat = cls.cats.find((c) => c.name === 'テスト話題');
+check('分類: 種類と話題を付ける（話題はAIの印付きのカテゴリ）', cls.scrap.genre === 'explainer' && cls.scrap.genreBy === 'ai' && !!topicCat?.ai && cls.scrap.categoryIds.includes(topicCat.id), JSON.stringify({ g: cls.scrap.genre, c: cls.scrap.categoryIds }));
 
 // 失敗: 入力欄のないページでは、失敗と記録してタブを残す（手前に出す）
 await ext.evaluate((u) => chrome.storage.local.set({ settings: { locale: 'ja', articleMaxChars: 3000, aiButtonService: 'bad', aiButtonTemplateId: 'builtin-summary', aiTemporaryChat: false,
