@@ -18,8 +18,7 @@
 - P0〜P6 完了（ストア申請の素材を除く）。ユニットテスト198件・e2e全通過（v1.3.13、Linux の Chrome for Testing、7本で241件）。
 - AI連携：AIボタン（裏タブで入力・送信・回答取り込み）、Gemini API直接呼び出し（キーは storage.local、既定モデル gemini-3.8）、標準サービス ChatGPT/Claude/Gemini/Grok/Perplexity。
 - 直近：v1.3.13 分類（1回目）。「読み解く」のプロンプト（翻訳を除く）と自作の標準の見出しに `classify`（分類）を足し、要約と同じ回答で「種類: 」「話題: 」を答えさせる（`lib/classify.ts`：決まった7つ `GENRES` news/explainer/howto/tool/case/opinion/research、当てはまらなければAIが短い名前を作る、`classifyGuide` に既存の話題（カテゴリ名、よく使う順）とAIが作った種類を渡して使い回させる）。保存時 `classify-db.applyClassify`：種類は手で決めていなければ付ける（`genre`・`genreBy`）、話題はカテゴリのない項目にだけ付ける（同名を使い回し、なければ `Category.ai` 付きで作る）、`aiTopics` に残す。分類がなくても解析は ok。UI：管理画面の左に「種類」（件数・絞り込み、`ListParams.genre`、種類なし=`GENRE_NONE`）、AIが作ったカテゴリ・種類に ✦、一覧のタイトルの前に種類、詳細で種類を選ぶ（`setGenre`、新しい種類も入力できる）。
-- 以前：v1.3.12 ノート（`lib/notes.ts`、`kind: 'note'`）。
-- 以前：v1.3.11 一括AI（`lib/ai-batch.ts`）、v1.3.10 書き出し（`lib/markdown.ts`）、v1.3.9 レシピ化と保存文字数 20000。詳細は PROGRESS.md。
+- 以前：v1.3.12 ノート（`lib/notes.ts`、`kind: 'note'`）、v1.3.11 一括AI（`lib/ai-batch.ts`）、v1.3.10 書き出し（`lib/markdown.ts`）、v1.3.9 レシピ化と保存文字数 20000。詳細は PROGRESS.md。
 
 ## 次にやること（優先順）
 1. 分類（2回目、2026-12-03 合意）：話題（カテゴリ）の統合、「分類だけ」のプロンプト（本文ではなくタイトルと既存のAI要約だけを渡す）、手でカテゴリを付けた項目に `aiTopics` を候補チップで出す（押すと追加）、AIが作った種類の名前の変更・統合、カテゴリで絞り込んだ状態から「この話題でノートを作る」。
