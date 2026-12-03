@@ -171,6 +171,15 @@ export const GEMINI_API = 'gemini-api';
 /** 一覧の表示: コンパクト（1行）/ カード（3行）/ カード（大、10行まで） */
 export type Density = 'compact' | 'card' | 'large';
 
+/** Markdownに書き出すときに含める内容 */
+export interface MdExportOptions {
+  url: boolean;
+  memo: boolean;
+  ai: 'main' | 'all' | 'none'; // AIの結果: 要約（一覧に出ているもの）だけ / すべて / 含めない
+  body: boolean; // 保存した本文（断片）
+  frontmatter: boolean; // 先頭にメタ情報（Obsidianなどのプロパティ）。フォルダへの書き出しでは常に付ける
+}
+
 export interface Settings {
   locale: 'auto' | 'ja' | 'en';
   theme: 'light' | 'dark' | 'auto'; // 既定はライト
@@ -194,6 +203,7 @@ export interface Settings {
   geminiModel: string; // Gemini API のモデル名
   aiPromptLang: 'en' | 'native'; // プロンプトの指示文: 英語（回答は表示言語）か、表示言語そのまま
   aiApplyHeadline: boolean; // 回答を保存したとき、見出しでタイトルを置き換える（既定オン）
+  mdExport: MdExportOptions; // Markdownのコピー・書き出しに含める内容
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -218,6 +228,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiButtonService: 'chatgpt',
   aiButtonTemplateId: 'builtin-summary',
   geminiModel: 'gemini-3.8',
+  mdExport: { url: true, memo: true, ai: 'main', body: true, frontmatter: true },
 };
 
 // 保存処理の結果（背景ページ → ポップアップ）

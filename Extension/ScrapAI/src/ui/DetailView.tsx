@@ -21,6 +21,8 @@ import { listAiAnswers, revertTitle } from '@/lib/ai-db';
 import { fragLabel, formatDateTime } from './format';
 import { Icon, SourceMark } from './icons';
 import { useCategories, useLive } from './hooks';
+import { copyMarkdown } from './md-export';
+import { getSettings } from '@/lib/settings';
 
 // 詳細のタブは項目を切り替えても保つ（同じ画面を開いている間だけ）
 let lastTab: 'body' | 'ai' = 'body';
@@ -47,6 +49,12 @@ export function DetailView(props: {
   const [trFrags, setTrFrags] = useState<Map<string, string> | null>(null);
   const [trBusy, setTrBusy] = useState(false);
   const [trNote, setTrNote] = useState('');
+  const [menuNote, setMenuNote] = useState(''); // 「…」メニューの操作の結果（コピーしました など）
+  useEffect(() => {
+    if (!menuNote) return;
+    const h = setTimeout(() => setMenuNote(''), 4000);
+    return () => clearTimeout(h);
+  }, [menuNote]);
   const [tab, setTab] = useState<'body' | 'ai'>(lastTab);
   const chooseTab = (v: 'body' | 'ai') => {
     lastTab = v;
@@ -178,6 +186,8 @@ export function DetailView(props: {
               if (d && (e.target as HTMLElement).closest('button:not(.danger)')) d.open = false;
             }}
           >
+            <button onClick={async () => setMenuNote(await copyMarkdown([scrapId], (await getSettings()).mdExport))}>{t('mdCopy')}</button>
+            <hr />
             {!archived ? (
               <button onClick={() => archiveScraps([scrapId])}>{t('archive')}</button>
             ) : (
@@ -227,6 +237,7 @@ export function DetailView(props: {
             </button>
           )}
           {trNote && <span class="warn">{trNote}</span>}
+          {menuNote && <span class="muted" role="status">{menuNote}</span>}
           {archived && <span class="badge">{t('archivedBadge')}</span>}
         </p>
 

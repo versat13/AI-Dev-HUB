@@ -1306,5 +1306,62 @@
   },
   "templateOutputHelp": {
     "message": "自由形式は、本文で指示した成果物を「出力」の下にそのまま保存します。タイトルは置き換えません。"
+  },
+  "bulkExport": {
+    "message": "書き出し"
+  },
+  "mdCopy": {
+    "message": "Markdownでコピー"
+  },
+  "mdToFolder": {
+    "message": "フォルダに .md で書き出す"
+  },
+  "mdChangeFolder": {
+    "message": "別のフォルダを選んで書き出す"
+  },
+  "mdDownload": {
+    "message": "1つの .md でダウンロード"
+  },
+  "mdPrompt": {
+    "message": "まとめてプロンプトとしてコピー"
+  },
+  "mdPromptHelp": {
+    "message": "選んだ資料をまとめた文をコピーします。貼り付けたあと、最後の行に続けてAIにしてほしいことを書きます"
+  },
+  "mdInclude": {
+    "message": "含める内容"
+  },
+  "mdIncUrl": {
+    "message": "出典URL"
+  },
+  "mdIncBody": {
+    "message": "保存した本文"
+  },
+  "mdIncFrontmatter": {
+    "message": "プロパティ（Obsidian用のメタ情報）"
+  },
+  "mdAiMain": {
+    "message": "AIの結果: 要約だけ"
+  },
+  "mdAiAll": {
+    "message": "AIの結果: すべて"
+  },
+  "mdAiNone": {
+    "message": "AIの結果: 含めない"
+  },
+  "mdCopied": {
+    "message": "{0}件をMarkdownでコピーしました"
+  },
+  "mdDownloaded": {
+    "message": "{0}件を .md でダウンロードしました"
+  },
+  "mdWritten": {
+    "message": "「{0}」に書き出しました（新規 {1}件・更新 {2}件）"
+  },
+  "mdPromptCopied": {
+    "message": "{0}件の資料をプロンプトとしてコピーしました"
+  },
+  "mdFailed": {
+    "message": "書き出せませんでした"
   }
 }

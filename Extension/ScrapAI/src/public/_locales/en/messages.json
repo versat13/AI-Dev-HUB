@@ -1306,5 +1306,62 @@
   },
   "templateOutputHelp": {
     "message": "Free form saves the deliverable your prompt asks for under Output as-is. It does not replace the title."
+  },
+  "bulkExport": {
+    "message": "Export"
+  },
+  "mdCopy": {
+    "message": "Copy as Markdown"
+  },
+  "mdToFolder": {
+    "message": "Write .md files to a folder"
+  },
+  "mdChangeFolder": {
+    "message": "Choose another folder and write"
+  },
+  "mdDownload": {
+    "message": "Download as one .md"
+  },
+  "mdPrompt": {
+    "message": "Copy together as a prompt"
+  },
+  "mdPromptHelp": {
+    "message": "Copies the selected material as one text. After pasting, finish the last line with what you want the AI to do"
+  },
+  "mdInclude": {
+    "message": "Include"
+  },
+  "mdIncUrl": {
+    "message": "Source URL"
+  },
+  "mdIncBody": {
+    "message": "Saved text"
+  },
+  "mdIncFrontmatter": {
+    "message": "Properties (front matter for Obsidian)"
+  },
+  "mdAiMain": {
+    "message": "AI results: summary only"
+  },
+  "mdAiAll": {
+    "message": "AI results: all"
+  },
+  "mdAiNone": {
+    "message": "AI results: none"
+  },
+  "mdCopied": {
+    "message": "Copied {0} item(s) as Markdown"
+  },
+  "mdDownloaded": {
+    "message": "Downloaded {0} item(s) as .md"
+  },
+  "mdWritten": {
+    "message": "Wrote to \"{0}\" ({1} new, {2} updated)"
+  },
+  "mdPromptCopied": {
+    "message": "Copied {0} item(s) as a prompt"
+  },
+  "mdFailed": {
+    "message": "Could not export"
   }
 }

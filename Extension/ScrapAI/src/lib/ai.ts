@@ -780,18 +780,29 @@ export function primaryAnswer<T extends Pick<AiAnswer, 'sections' | 'parseStatus
 }
 
 /**
+ * 回答の本文をMarkdownにする（見出しの行は含めない）。自由形式は「出力」の中身だけ、
+ * 見出し方式は各節を level の深さの見出し（## など）で並べる。読み取れなかった回答は原文。
+ */
+export function answerBodyMarkdown(a: Pick<AiAnswer, 'sections' | 'raw' | 'parseStatus'>, lang: Lang, level = 2): string {
+  if (a.parseStatus === 'failed') return a.raw.trim();
+  const out = a.sections.find((s) => s.key === 'output');
+  if (out) return out.body.trim();
+  const h = '#'.repeat(level);
+  return a.sections
+    .filter((s) => s.key !== 'headline' && s.key !== 'jaTitle' && s.body.trim())
+    .map((s) => (s.key === 'intro' ? s.body.trim() : `${h} ${sectionTitle(s.key, lang)}\n\n${s.body.trim()}`))
+    .join('\n\n');
+}
+
+/**
  * 回答を貼り付けやすいMarkdownにする。自由形式は「出力」の中身だけ、
  * 見出し方式は「# 見出し」に続けて各節を「## 節の名前」で並べる。
  */
 export function answerMarkdown(a: Pick<AiAnswer, 'sections' | 'raw' | 'parseStatus'>, lang: Lang): string {
-  if (a.parseStatus === 'failed') return a.raw.trim();
-  const out = a.sections.find((s) => s.key === 'output');
-  if (out) return out.body.trim();
+  const body = answerBodyMarkdown(a, lang, 2);
+  if (a.parseStatus === 'failed' || a.sections.some((s) => s.key === 'output')) return body;
   const head = answerHeadline(a);
-  const body = a.sections
-    .filter((s) => s.key !== 'headline' && s.key !== 'jaTitle' && s.body.trim())
-    .map((s) => (s.key === 'intro' ? s.body.trim() : `## ${sectionTitle(s.key, lang)}\n\n${s.body.trim()}`));
-  return [head ? `# ${head}` : '', ...body].filter(Boolean).join('\n\n');
+  return [head ? `# ${head}` : '', body].filter(Boolean).join('\n\n');
 }
 
 /** 一覧で使う回答の要点。カード（大）で全文に近く見せられるよう長めに持つ（表示側で行数を切る） */

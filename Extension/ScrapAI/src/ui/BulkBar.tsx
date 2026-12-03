@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { archiveScraps, deleteScraps, restoreScraps, setCategoryOn, setPinnedOn, setStarsOn } from '@/lib/db';
 import { t } from '@/lib/i18n';
 import type { ViewMode } from '@/lib/query';
+import { getSettings, setSettings } from '@/lib/settings';
 import { deleteSnapshotsOf } from '@/lib/snapshot';
-import type { Category, Scrap } from '@/lib/types';
+import { DEFAULT_SETTINGS, type Category, type MdExportOptions, type Scrap } from '@/lib/types';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
+import { copyMarkdown, copyMultiPrompt, downloadMarkdown, writeMarkdownFolder } from './md-export';
 
 /** ボタンから開く小さなメニュー。外をクリックするか Esc で閉じる */
 function Popover(props: { icon: string; label: string; disabled?: boolean; children: (close: () => void) => ComponentChildren }) {
@@ -69,6 +71,25 @@ export function BulkBar(props: {
     if (check.current) check.current.indeterminate = pageSelected > 0 && pageSelected < props.pageIds.length;
   }, [pageSelected, props.pageIds.length]);
   const allPinned = sel.length > 0 && sel.every((s) => s.pinned);
+
+  // 書き出し（Markdown）。含める内容は設定に覚えておく
+  const [md, setMd] = useState<MdExportOptions>(DEFAULT_SETTINGS.mdExport);
+  const [note, setNote] = useState('');
+  useEffect(() => void getSettings().then((s) => setMd(s.mdExport)), []);
+  useEffect(() => {
+    if (!note) return;
+    const h = setTimeout(() => setNote(''), 6000);
+    return () => clearTimeout(h);
+  }, [note]);
+  const setMdOpt = (patch: Partial<MdExportOptions>) => {
+    const next = { ...md, ...patch };
+    setMd(next);
+    void setSettings({ mdExport: next });
+  };
+  const run = (close: () => void, fn: () => Promise<string>) => {
+    close();
+    void fn().then(setNote, (e: unknown) => setNote(`${t('mdFailed')}: ${e instanceof Error ? e.message : String(e)}`));
+  };
 
   const done = async (fn: () => Promise<void>, clear = false) => {
     await fn();
@@ -142,6 +163,40 @@ export function BulkBar(props: {
         </button>
       )}
 
+      <Popover icon="copy" label={t('bulkExport')} disabled={none}>
+        {(close) => (
+          <>
+            <button role="menuitem" onClick={() => run(close, () => copyMarkdown(ids, md))}>{t('mdCopy')}</button>
+            <button role="menuitem" onClick={() => run(close, () => writeMarkdownFolder(ids, md))}>{t('mdToFolder')}</button>
+            <button role="menuitem" class="sub" onClick={() => run(close, () => writeMarkdownFolder(ids, md, true))}>{t('mdChangeFolder')}</button>
+            <button role="menuitem" onClick={() => run(close, () => downloadMarkdown(ids, md))}>{t('mdDownload')}</button>
+            <hr />
+            <button role="menuitem" onClick={() => run(close, () => copyMultiPrompt(ids))} title={t('mdPromptHelp')}>{t('mdPrompt')}</button>
+            <hr />
+            <p class="pop-head">{t('mdInclude')}</p>
+            {(
+              [
+                ['url', t('mdIncUrl')],
+                ['memo', t('memo')],
+                ['body', t('mdIncBody')],
+                ['frontmatter', t('mdIncFrontmatter')],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} role="menuitemcheckbox" aria-checked={md[k]} onClick={() => setMdOpt({ [k]: !md[k] })}>
+                <span class="tick">{md[k] ? '✓' : ''}</span>
+                {label}
+              </button>
+            ))}
+            {(['main', 'all', 'none'] as const).map((v) => (
+              <button key={v} role="menuitemradio" aria-checked={md.ai === v} onClick={() => setMdOpt({ ai: v })}>
+                <span class="tick">{md.ai === v ? '●' : ''}</span>
+                {v === 'main' ? t('mdAiMain') : v === 'all' ? t('mdAiAll') : t('mdAiNone')}
+              </button>
+            ))}
+          </>
+        )}
+      </Popover>
+
       <Popover icon="more" label={t('bulkMore')} disabled={none}>
         {() => (
           <>
@@ -158,6 +213,7 @@ export function BulkBar(props: {
           </>
         )}
       </Popover>
+      {note && <span class="bulk-note" role="status">{note}</span>}
     </div>
   );
 }

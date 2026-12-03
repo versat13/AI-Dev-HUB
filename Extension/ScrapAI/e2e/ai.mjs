@@ -316,6 +316,22 @@ check('一覧: 原文に切り替え（全体）', rowText.includes('OGの概要
 check('一覧: 表示の選択が記憶される', (await ext.evaluate(async () => (await chrome.storage.local.get('settings')).settings))?.listFace === 'original');
 await mg.locator('.face-toggle').getByRole('button', { name: /AI要約/ }).click();
 
+// 書き出し（v1.3.10）: 全件を選んで Markdown でコピー / まとめてプロンプトとしてコピー
+await mg.waitForTimeout(300);
+await mg.getByRole('button', { name: '表示中をすべて選択' }).click();
+await mg.locator('.bulkbar').getByRole('button', { name: /書き出し/ }).click();
+await mg.getByRole('menuitem', { name: 'Markdownでコピー' }).click();
+await mg.waitForTimeout(500);
+clip = await mg.evaluate(() => navigator.clipboard.readText());
+check('書き出し: Markdownでコピー（複数件は区切り線、AIの結果と本文）', /^# /.test(clip) && clip.includes('\n---\n') && clip.includes('## AI') && clip.includes('段落が12回') && clip.includes('## 本文'), clip.slice(0, 80));
+check('書き出し: 結果の一文', /件をMarkdownでコピーしました/.test(await mg.locator('.bulk-note').innerText()));
+await mg.locator('.bulkbar').getByRole('button', { name: /書き出し/ }).click();
+await mg.getByRole('menuitem', { name: 'まとめてプロンプトとしてコピー' }).click();
+await mg.waitForTimeout(500);
+clip = await mg.evaluate(() => navigator.clipboard.readText());
+check('書き出し: まとめてプロンプト', clip.startsWith('<materials>') && clip.includes('<material index="2">') && /件の資料をもとに、\s*$/.test(clip), clip.slice(-40));
+await mg.locator('.bulkbar').getByRole('button', { name: '選択解除' }).click();
+
 // サイドパネルにもAI欄
 const sp = await ctx.newPage();
 await sp.setViewportSize({ width: 400, height: 900 });
