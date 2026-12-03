@@ -6,7 +6,7 @@ import type { FieldRule, SiteProfile, UnitRule } from './types';
 // 何も取れなかった場合は汎用抽出（Readability）に自動で切り替わるため、保存は失敗しない。
 // 内容を変えたら BUILTIN_VERSION を上げる（ユーザーが編集していないものだけ更新される）。
 
-export const BUILTIN_VERSION = 3; // 2: Xのスナップショット、Zenn等を追加 / 3: ふたばを外す、YouTubeのスナップショット
+export const BUILTIN_VERSION = 4; // 2: Xのスナップショット、Zenn等を追加 / 3: ふたばを外す、YouTubeのスナップショット / 4: 本文の上限を引き上げ
 
 const f = (
   id: string,
@@ -44,7 +44,7 @@ const githubRepoFields: FieldRule[] = [
     '[data-testid="about-section"] p, .BorderGrid-cell p.f4',
   ),
   f('topics', 'topics', 'custom', 'a.topic-tag', { match: 'all', joinWith: ', ' }),
-  f('readme', 'readme', 'body', '#readme article.markdown-body, article.markdown-body', { maxChars: 3000 }),
+  f('readme', 'readme', 'body', '#readme article.markdown-body, article.markdown-body', { maxChars: 20000 }),
 ];
 
 const githubIssueFields: FieldRule[] = [
@@ -54,7 +54,7 @@ const githubIssueFields: FieldRule[] = [
     'body',
     'body',
     '.js-comment-body, [data-testid="issue-body"] .markdown-body, [data-testid="markdown-body"]',
-    { maxChars: 3000 },
+    { maxChars: 10000 },
   ),
 ];
 
@@ -131,7 +131,7 @@ export const BUILTIN_PROFILES: Omit<SiteProfile, 'createdAt' | 'updatedAt'>[] = 
     title: '#firstHeading',
     body: '#mw-content-text .mw-parser-output > p',
     bodyMatch: 'all',
-    bodyMax: 6000,
+    bodyMax: 20000,
   }),
   {
     id: 'builtin-stackoverflow',
@@ -146,7 +146,7 @@ export const BUILTIN_PROFILES: Omit<SiteProfile, 'createdAt' | 'updatedAt'>[] = 
       selector: '#question, .answer',
       permalinkSelector: 'a.js-share-link',
       fields: [
-        f('body', 'post', 'body', '.s-prose', { maxChars: 4000 }),
+        f('body', 'post', 'body', '.s-prose', { maxChars: 10000 }),
         f('author', 'author', 'author', '.post-signature:last-child .user-details a, .post-signature .user-details a'),
         f('votes', 'votes', 'custom', '.js-vote-count'),
       ],
@@ -237,7 +237,7 @@ function article(
 ): Omit<SiteProfile, 'createdAt' | 'updatedAt'> {
   const fields: FieldRule[] = [
     f('title', 'title', 'title', sel.title ?? 'h1'),
-    f('body', 'body', 'body', sel.body, { match: sel.bodyMatch ?? 'first', joinWith: '\n\n', maxChars: sel.bodyMax ?? 8000 }),
+    f('body', 'body', 'body', sel.body, { match: sel.bodyMatch ?? 'first', joinWith: '\n\n', maxChars: sel.bodyMax ?? 20000 }),
     f('date', 'date', 'date', 'time[datetime]', { attr: 'datetime' }),
   ];
   if (sel.author) fields.push(f('author', 'author', 'author', sel.author));

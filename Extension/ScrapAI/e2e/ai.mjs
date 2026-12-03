@@ -276,7 +276,7 @@ await mg.locator('.m-nav').getByRole('button', { name: 'プロンプト', exact:
 await mg.waitForTimeout(300);
 await mg.getByRole('button', { name: '複製して編集' }).first().click();
 await mg.waitForTimeout(300);
-await mg.locator('.tpl-editor input').fill('私の検証');
+await mg.locator('.tpl-editor input.tpl-name').fill('私の検証');
 await mg.locator('.tpl-editor textarea').fill('【自作】{{title}} を検証\n{{format}}\n{{source}}');
 await mg.locator('.tpl-editor').getByRole('button', { name: '保存', exact: true }).click();
 await mg.waitForTimeout(400);

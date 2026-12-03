@@ -16,7 +16,7 @@ import { AiPanel } from './AiPanel';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Snapshots } from './Snapshots';
 import { canTranslate, looksForeign, translateFailure, translateNoteKey, translateTexts } from './translate';
-import { answerExcerpt, answerHeadline } from '@/lib/ai';
+import { answerExcerpt, answerHeadline, primaryAnswer } from '@/lib/ai';
 import { listAiAnswers, revertTitle } from '@/lib/ai-db';
 import { fragLabel, formatDateTime } from './format';
 import { Icon, SourceMark } from './icons';
@@ -37,7 +37,7 @@ export function DetailView(props: {
   const frags = useLive(() => listFragments(scrapId), [scrapId]) ?? [];
   const categories = useCategories();
   const answers = useLive(() => listAiAnswers(scrapId), [scrapId]) ?? [];
-  const latest = answers[0];
+  const latest = primaryAnswer(answers); // 要点のある最新の回答（作るレシピの結果では置き換えない）
 
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');

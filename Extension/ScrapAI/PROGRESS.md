@@ -7,6 +7,9 @@
 - 2026-10-17：AI Studio用Webプレビュー（リポジトリ直下のVite＋`src/lib/browser-shim.ts`）を追加（Gemini 3.8）。拡張のビルドには影響なし
 
 ## 版ごとの詳細（2026-10-18 旧HANDOFF.mdから移動）
+- v1.3.9（2026-12-03）：改善計画 A「レシピ」化と保存文字数の引き上げ。`BuiltinTemplate.group`（understand/create）、`ResolvedTemplate.group`（custom も）、選択肢は `ui/TemplateSelect.tsx` の optgroup。新しい節 `output`（自由形式。`parseAnswer` はこの後ろを見出しとして読まない、`formatBlock` は「### 以下を使う」注意を足す）。組み込み追加：builtin-translate（v1.0.10で外した翻訳を同じIDで復活、見出し＋日本語訳）、builtin-oneline/tags/qa/post/outline/todo（自由形式）。自作 `PromptTemplate.sections?`（`templateSections()`、未指定は標準の見出し）、編集画面に「回答の形」。`primaryAnswer()`：一覧の aiExcerpt/aiHeadline と詳細の「AI要約」枠は要点（summary）のある最新の回答を優先。自由形式の回答は `applyToScrap` でもタイトルを置き換えない。回答カードに「結果をコピー」（`answerMarkdown()`：自由形式は出力だけ、見出し方式は `# 見出し`＋`## 節`）、レシピ名、回答の絞り込みチップ。保存文字数の既定 1000→20000（`getSettings` で保存済みの1000を置き換え）、`PROMPT_SOURCE_MAX` 30000→60000、組み込みの本文上限（記事型 8000→20000、Wikipedia 6000→20000、GitHub README 3000→20000・Issue 3000→10000、Stack Overflow 4000→10000、BUILTIN_VERSION 4）。e2e ai.mjs の名前欄セレクタを `.tpl-editor input.tpl-name` に。
+- v1.3.8：保存は http/https/file のページだけ（新しいChromeは自分の拡張ページのURLも返し、「__MSG_actionTitle__」の項目ができていた）。翻訳が使える環境ではコンパクト表示の全行に翻訳ボタン幅の空き枠 `.row-tr-slot` を置き、下段の位置をそろえる（カード表示では出さない）。
+- v1.3.7：カード表示で下段（出典・状態・星・カテゴリ）がはみ出していたのを修正（`.rows.grid` のときだけ折り返す。コンパクト表示は従来どおり位置をそろえる）。AIボタンの送り先名「Gemini API（タブを開かない）」→「Gemini API」。
 - v1.3.6：回答の予備探索は100字以上のものだけ採用（Grokの考え中「Grok 10s 作業しました」を回答として取り込んでいた）。Grokの回答は pre のコードブロック（`data-testid=assistant-message` 内）。
 - v1.3.5：Grok対応（一時チャットは `https://grok.com/c#private`、送信ボタン `chat-submit`、回答 `.response-content-markdown`）。送信確認の比較を空白そろえに変更（段落ごとに空行が入る入力欄で「送信済み」と誤判定していた）。回答の取り込みは実機未確認。
 - v1.3.4：Gemini設定に「一覧を取得」（ListModels、generateContent対応のみ候補に出す。実キーでは未確認）。
@@ -65,6 +68,7 @@
 - P3：サイト別プロファイル（X・GitHub・ふたば）、複数断片、文字数上限、ユーザー編集、要素ピッカー、サイト設定画面。
 
 ## 未確認（全件、旧HANDOFF.mdから移動）
+- v1.3.9：実際のAIサイトが「作る」レシピで `## 見出し`＋`## 出力` の形で返すか（返さなければ原文のみで保存される）、全文翻訳が長文で途中切れしないか、20000字の資料をWebのAI入力欄へ自動入力できるか。
 - v1.3.1：ChatGPTの裏タブ送信の実機確認（効かなければ「手前で開く」が既定で働く）、Gemini APIの失敗理由（ツールチップに出る）、翻訳の失敗理由（Chrome 155での実際の原因）。
 - v1.3.0：実際のAIサイトで、裏のタブ（非表示）でも入力・送信・回答検出が動くか（Chromeがタイマーを間引くため遅くなる可能性。回答が出そろう判定は6秒）。Gemini APIの実呼び出し（モデル名・無料枠）。Claudeなどが非表示タブで送信ボタンを有効にしない場合は失敗→手前表示になる。
 - v1.2.0：実ページでのアイコン取得（別オリジンのアイコンは `/favicon.ico` に頼る）、右クリックでの自動スナップショット（ヘッドレスは `explicit` のメッセージで代用）、ChatGPTの実画面での回答取り込み（保存ページ由来の見本でテスト）、DB更新時の `versionchange` 動作（実機）。

@@ -1,4 +1,4 @@
-import { answerExcerpt, answerHeadline, parseAnswer, type SectionKey } from './ai';
+import { answerExcerpt, answerHeadline, isFreeForm, parseAnswer, primaryAnswer, type SectionKey } from './ai';
 import { bury, db } from './db';
 import type { AiAnswer, Fragment, PromptTemplate } from './types';
 
@@ -7,11 +7,11 @@ import type { AiAnswer, Fragment, PromptTemplate } from './types';
 /** 回答の件数と、最新の回答の要点を項目に写す（一覧の表示用） */
 export async function refreshCount(scrapId: string, now: number): Promise<void> {
   const list = await db.aiAnswers.where('scrapId').equals(scrapId).toArray();
-  const latest = list.reduce<AiAnswer | undefined>((a, b) => (!a || b.createdAt > a.createdAt ? b : a), undefined);
+  const main = primaryAnswer(list); // 要点のある最新の回答（SNS投稿案などで一覧の要約を置き換えない）
   await db.scraps.update(scrapId, {
     aiAnswerCount: list.length,
-    aiExcerpt: latest && latest.parseStatus !== 'failed' ? answerExcerpt(latest) : undefined,
-    aiHeadline: latest && latest.parseStatus !== 'failed' ? answerHeadline(latest) || undefined : undefined,
+    aiExcerpt: main ? answerExcerpt(main) : undefined,
+    aiHeadline: main ? answerHeadline(main) || undefined : undefined,
     updatedAt: now,
   });
 }
@@ -50,7 +50,8 @@ export async function addAiAnswer(input: {
     await db.aiAnswers.add(answer);
     await refreshCount(input.scrapId, now);
   });
-  if (!input.applyToScrap) return answer;
+  // 作るレシピ（自由形式）の見出しではタイトルを置き換えない（要約のタイトルを保つ）
+  if (!input.applyToScrap || isFreeForm(input.expected ?? [])) return answer;
   return { ...answer, applied: await applyAnswer(input.scrapId, answerParts(answer), now) };
 }
 
@@ -75,7 +76,7 @@ export async function saveTemplate(t: PromptTemplate): Promise<void> {
   await db.promptTemplates.put({ ...t, builtIn: false, updatedAt: Date.now() });
 }
 
-export async function newTemplate(name: string, body: string): Promise<PromptTemplate> {
+export async function newTemplate(name: string, body: string, sections?: string[]): Promise<PromptTemplate> {
   const now = Date.now();
   const last = await db.promptTemplates.orderBy('order').last();
   const t: PromptTemplate = {
@@ -83,6 +84,7 @@ export async function newTemplate(name: string, body: string): Promise<PromptTem
     name,
     body,
     builtIn: false,
+    ...(sections ? { sections } : {}),
     order: (last?.order ?? 0) + 1,
     createdAt: now,
     updatedAt: now,

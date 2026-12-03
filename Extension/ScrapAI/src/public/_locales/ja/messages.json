@@ -315,7 +315,7 @@
     "message": "本文の保存文字数の上限"
   },
   "maxCharsHelp": {
-    "message": "これから保存するページに適用されます。空欄で無制限です。"
+    "message": "これから保存するページに適用されます（既定 20000字）。空欄で無制限です。AIに渡すのは1件あたり最大60000字までです。"
   },
   "settingsPinnedFirst": {
     "message": "ピン留めしたカードを先頭に表示する"
@@ -1264,5 +1264,47 @@
   },
   "geminiModelsCount": {
     "message": "使えるモデル {0}件。欄をクリックして選べます"
+  },
+  "recipeGroupUnderstand": {
+    "message": "読み解く"
+  },
+  "recipeGroupCreate": {
+    "message": "作る"
+  },
+  "recipeGroupCustom": {
+    "message": "自作"
+  },
+  "recipeGroupUnderstandHelp": {
+    "message": "資料の中身を、決まった見出しに分けて保存します。一覧の「AI要約」には、要点のある最新の回答が出ます。"
+  },
+  "recipeGroupCreateHelp": {
+    "message": "資料をもとに、投稿案・Q&A・構成案などを作ります。結果は「出力」にそのまま保存し、タイトルや一覧の要約は置き換えません。"
+  },
+  "aiCopyResult": {
+    "message": "結果をコピー"
+  },
+  "aiCopyResultTitle": {
+    "message": "見出しや記号を整えたMarkdownでコピーします（自由形式は出力だけ）"
+  },
+  "aiFilterAll": {
+    "message": "すべて"
+  },
+  "aiFilterByRecipe": {
+    "message": "プロンプトで絞り込む"
+  },
+  "aiRecipeOther": {
+    "message": "その他"
+  },
+  "templateOutput": {
+    "message": "回答の形"
+  },
+  "templateOutputSections": {
+    "message": "見出しに分けて保存する（見出しを選ぶ）"
+  },
+  "templateOutputFree": {
+    "message": "自由形式（見出し＋出力）"
+  },
+  "templateOutputHelp": {
+    "message": "自由形式は、本文で指示した成果物を「出力」の下にそのまま保存します。タイトルは置き換えません。"
   }
 }

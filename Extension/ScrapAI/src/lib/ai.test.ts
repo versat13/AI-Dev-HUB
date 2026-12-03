@@ -79,7 +79,10 @@ describe('プロンプト生成', () => {
 
   it('英語のテンプレートもある', () => {
     for (const b of BUILTIN_TEMPLATES) expect(b.body.en).toContain('{{source}}');
-    expect(resolveTemplates([], 'en').map((x) => x.name)).toEqual(['Summarize', 'Key points', 'Fact-check', 'Steps to try', 'Decide']);
+    expect(resolveTemplates([], 'en').map((x) => x.name)).toEqual([
+      'Summarize', 'Key points', 'Fact-check', 'Steps to try', 'Decide', 'Translate',
+      'One-liner', 'Suggest tags', 'Q&A cards', 'Social post', 'Article outline', 'To-do list',
+    ]);
   });
 });
 

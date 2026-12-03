@@ -144,6 +144,7 @@ export interface PromptTemplate {
   name: string;
   body: string;
   builtIn: boolean;
+  sections?: string[]; // 回答の見出し（SectionKey）。未指定 = 標準の見出し。'output' を含めば自由形式
   order: number;
   createdAt: number;
   updatedAt: number;
@@ -198,7 +199,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   locale: 'auto',
   theme: 'light',
-  articleMaxChars: 1000,
+  articleMaxChars: 20000, // v1.3.9 で 1000 → 20000（AIに渡す資料を増やすため）
   pinnedFirst: true,
   listStyle: 'compact',
   pageSize: 50,

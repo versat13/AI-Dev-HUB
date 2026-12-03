@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { AI_SERVICES, getServices, resolveTemplates } from '@/lib/ai';
 import { listCustomTemplates } from '@/lib/ai-db';
+import { TemplateOptions } from './TemplateSelect';
 import { GEMINI_ORIGIN, geminiKeyLooksWrong, getGeminiKey, listGeminiModels, setGeminiKey } from '@/lib/ai-run';
 import { getLocale, t } from '@/lib/i18n';
 import { getSettings } from '@/lib/settings';
@@ -46,9 +47,7 @@ export function AiSettings({ settings, onChange }: { settings: Settings; onChang
         <label class="set-row">
           <span>{t('aiButtonPrompt')}</span>
           <select value={settings.aiButtonTemplateId} onChange={(e) => onChange({ aiButtonTemplateId: input(e) })}>
-            {templates.map((x) => (
-              <option key={x.id} value={x.id}>{x.name}</option>
-            ))}
+            <TemplateOptions templates={templates} />
           </select>
         </label>
         <p class="help">{t('aiButtonHelp')}</p>

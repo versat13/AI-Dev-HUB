@@ -7,6 +7,8 @@ export async function getSettings(): Promise<Settings> {
   const stored = await browser.storage.local.get(KEY);
   const merged = { ...DEFAULT_SETTINGS, ...((stored[KEY] as Partial<Settings> | undefined) ?? {}) };
   if (merged.geminiModel === 'gemini-2.5-flash') merged.geminiModel = DEFAULT_SETTINGS.geminiModel; // 旧い既定（新規利用者には提供終了）
+  // 旧い既定（1000字）のままなら新しい既定に上げる（AIに渡す資料が短すぎたため）
+  if (merged.articleMaxChars === 1000) merged.articleMaxChars = DEFAULT_SETTINGS.articleMaxChars;
   return merged;
 }
 

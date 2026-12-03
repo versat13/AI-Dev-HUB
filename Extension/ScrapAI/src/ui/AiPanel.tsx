@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import {
   AI_SERVICES,
+  answerMarkdown,
   buildPrompt,
   getServices,
   promptLangs,
@@ -27,10 +28,11 @@ import { useAiJobs, useLive } from './hooks';
 import { runAi } from './ai-run-ui';
 import { getGeminiKey } from '@/lib/ai-run';
 import { Icon } from './icons';
+import { TemplateOptions } from './TemplateSelect';
 
 const SERVICE_NAMES: Record<string, string> = { ...Object.fromEntries(AI_SERVICES.map((s) => [s.id, s.name])), 'gemini-api': 'Gemini API' };
 
-function AnswerCard({ a, scrap }: { a: AiAnswer; scrap: Scrap }) {
+function AnswerCard({ a, scrap, recipe }: { a: AiAnswer; scrap: Scrap; recipe?: string }) {
   const [showRaw, setShowRaw] = useState(a.parseStatus === 'failed');
   const [note, setNote] = useState('');
   const lang = getLocale();
@@ -41,8 +43,9 @@ function AnswerCard({ a, scrap }: { a: AiAnswer; scrap: Scrap }) {
   const canApply = !!parts.body || (!!parts.title && parts.title !== scrap.title);
   // 見出しと要点を先に見せ、残りは折りたたむ
   const isHead = (k: string) => k === 'headline' || k === 'jaTitle';
-  const lead = a.sections.filter((s) => s.key === 'summary' || s.key === 'intro');
-  const rest = a.sections.filter((s) => !isHead(s.key) && s.key !== 'summary' && s.key !== 'intro');
+  const isLead = (k: string) => k === 'summary' || k === 'intro' || k === 'output'; // 自由形式は「出力」が主役
+  const lead = a.sections.filter((s) => isLead(s.key));
+  const rest = a.sections.filter((s) => !isHead(s.key) && !isLead(s.key));
 
   const copy = async (text: string) => setNote((await copyText(text)) ? t('copied') : t('copyFailed'));
   const Section = ({ k, body }: { k: string; body: string }) => (
@@ -56,6 +59,7 @@ function AnswerCard({ a, scrap }: { a: AiAnswer; scrap: Scrap }) {
   return (
     <li class="answer">
       <div class="answer-head">
+        {recipe && <strong class="answer-recipe">{recipe}</strong>}
         <span>{SERVICE_NAMES[a.service ?? ''] ?? (a.service || t('aiServiceOther'))}</span>
         <time title={formatDateTime(a.createdAt)}>{formatRelative(a.createdAt)}</time>
         <span class={`badge parse-${a.parseStatus}`}>{status}</span>
@@ -97,6 +101,7 @@ function AnswerCard({ a, scrap }: { a: AiAnswer; scrap: Scrap }) {
             {parts.body ? t('translationApply') : t('applyHeadline')}
           </button>
         )}
+        <button onClick={() => copy(answerMarkdown(a, lang))} title={t('aiCopyResultTitle')}>{t('aiCopyResult')}</button>
         {next && <button onClick={() => copy(next)}>{t('aiCopyNextPrompt')}</button>}
         <button class="link" onClick={() => copy(a.raw)}>{t('aiCopyRaw')}</button>
         <button
@@ -135,7 +140,8 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const [lastService, setLastService] = useState<AiServiceId | null>(null);
 
   const [applyHeadline, setApplyHeadline] = useState(true);
-  const [askOpen, setAskOpen] = useState(true); // 回答があっても「もう一度AIに聞く」は開いておく（畳めます）
+  const [askOpen, setAskOpen] = useState(true);
+  const [recipeFilter, setRecipeFilter] = useState<string | null>(null); // 回答をレシピで絞る（null = すべて） // 回答があっても「もう一度AIに聞く」は開いておく（畳めます）
   const jobs = useAiJobs();
   const apiJob = jobs[scrap.id];
   const hasKey = !!useLive(getGeminiKey, []);
@@ -239,9 +245,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
           <label class="field">
             <span>{t('aiTemplate')}</span>
             <select value={tpl.id} onChange={(e) => chooseTemplate((e.target as HTMLSelectElement).value)}>
-              {templates.map((x) => (
-                <option key={x.id} value={x.id}>{x.name}</option>
-              ))}
+              <TemplateOptions templates={templates} />
             </select>
           </label>
           {lang !== 'en' && (
@@ -362,19 +366,37 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
     </>
   );
 
+  // 回答に使ったレシピ（新しい回答の順）。消したレシピの回答は「その他」にまとめる
+  const recipeIds = [...new Set(answers.map((a) => a.templateId ?? ''))];
+  const shownRecipe = recipeFilter && recipeIds.includes(recipeFilter) ? recipeFilter : null;
+  const recipeName = (id: string) => templates.find((x) => x.id === id)?.name ?? t('aiRecipeOther');
+
   return (
     <section class="ai-panel" aria-label={t('aiSection')}>
       {answers.length === 0 ? (
         steps
       ) : (
         <>
-          {/* 回答はAI要約の枠に出ているので、ここでは折りたたんでおく */}
           <details class="ai-step ai-answers-fold">
             <summary>{t('aiAnswers', answers.length)}</summary>
+            {recipeIds.length > 1 && (
+              <div class="chips recipe-chips" role="group" aria-label={t('aiFilterByRecipe')}>
+                <button class="chip toggle-chip" aria-pressed={!shownRecipe} onClick={() => setRecipeFilter(null)}>
+                  {t('aiFilterAll')} {answers.length}
+                </button>
+                {recipeIds.map((id) => (
+                  <button key={id} class="chip toggle-chip" aria-pressed={shownRecipe === id} onClick={() => setRecipeFilter(id)}>
+                    {recipeName(id)} {answers.filter((a) => (a.templateId ?? '') === id).length}
+                  </button>
+                ))}
+              </div>
+            )}
             <ul class="answers">
-              {answers.map((a) => (
-                <AnswerCard key={a.id} a={a} scrap={scrap} />
-              ))}
+              {answers
+                .filter((a) => !shownRecipe || (a.templateId ?? '') === shownRecipe)
+                .map((a) => (
+                  <AnswerCard key={a.id} a={a} scrap={scrap} recipe={recipeName(a.templateId ?? '')} />
+                ))}
             </ul>
           </details>
           <details class="ai-again" open={askOpen} onToggle={(e) => setAskOpen((e.target as HTMLDetailsElement).open)}>

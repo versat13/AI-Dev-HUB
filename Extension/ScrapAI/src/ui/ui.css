@@ -701,3 +701,13 @@ button.danger.solid { background: var(--err); border-color: var(--err); color: #
 .ai-answers-fold > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
 .ai-answers-fold[open] > summary { margin-bottom: 6px; }
 .help.err { color: var(--err); }
+
+/* v1.3.9 レシピ（読み解く／作る）と回答の絞り込み */
+.answer-recipe { color: var(--ink); font-size: 12px; }
+.recipe-chips { margin: 8px 0 4px; }
+.tpl-output { border: 1px solid var(--line); border-radius: var(--radius-m); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tpl-output legend { font-size: 12px; color: var(--ink-2); padding: 0 4px; }
+.tpl-sec-choices { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 22px; }
+.tpl-sec-choices .check { grid-column: auto; }
+.tpl-editor .tpl-output input { width: auto; flex: none; }
+.tpl-output .check { justify-content: flex-start; }

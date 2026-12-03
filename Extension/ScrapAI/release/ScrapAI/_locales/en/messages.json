@@ -315,7 +315,7 @@
     "message": "Max saved article length (characters)"
   },
   "maxCharsHelp": {
-    "message": "Applies to newly saved pages. Leave empty for no limit."
+    "message": "Applies to newly saved pages (default 20,000). Leave empty for no limit. Up to 60,000 characters per item are sent to the AI."
   },
   "settingsPinnedFirst": {
     "message": "Show pinned cards first"
@@ -1264,5 +1264,47 @@
   },
   "geminiModelsCount": {
     "message": "{0} models available. Click the field to choose"
+  },
+  "recipeGroupUnderstand": {
+    "message": "Understand"
+  },
+  "recipeGroupCreate": {
+    "message": "Create"
+  },
+  "recipeGroupCustom": {
+    "message": "My prompts"
+  },
+  "recipeGroupUnderstandHelp": {
+    "message": "Saves what the material says under fixed headings. The list shows the latest answer that has key points."
+  },
+  "recipeGroupCreateHelp": {
+    "message": "Makes something from the material, such as post drafts, Q&A or an outline. The result is saved as-is under Output and does not replace the title or the list summary."
+  },
+  "aiCopyResult": {
+    "message": "Copy result"
+  },
+  "aiCopyResultTitle": {
+    "message": "Copies tidy Markdown (for free-form recipes, only the output)"
+  },
+  "aiFilterAll": {
+    "message": "All"
+  },
+  "aiFilterByRecipe": {
+    "message": "Filter by prompt"
+  },
+  "aiRecipeOther": {
+    "message": "Other"
+  },
+  "templateOutput": {
+    "message": "Answer format"
+  },
+  "templateOutputSections": {
+    "message": "Split into headings (choose them)"
+  },
+  "templateOutputFree": {
+    "message": "Free form (headline + output)"
+  },
+  "templateOutputHelp": {
+    "message": "Free form saves the deliverable your prompt asks for under Output as-is. It does not replace the title."
   }
 }

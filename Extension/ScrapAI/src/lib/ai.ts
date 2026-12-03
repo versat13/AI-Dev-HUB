@@ -22,7 +22,8 @@ export type SectionKey =
   | 'risks'
   | 'alternatives'
   | 'verdict'
-  | 'translation';
+  | 'translation'
+  | 'output';
 
 interface SectionDef {
   key: SectionKey;
@@ -126,7 +127,23 @@ export const SECTIONS: SectionDef[] = [
     hint: { ja: '本文全体の訳（意訳でよい。要約しない）', en: 'translation of the whole body (free translation is fine; do not summarize)' },
     aliases: ['本文の日本語訳', '翻訳', '和訳', '日本語訳本文', '訳文', 'japanese translation', 'translation'],
   },
+  {
+    // 自由形式のレシピ用。この見出しより後ろは見出しとして読まず、全部を成果物として保存する
+    key: 'output',
+    title: { ja: '出力', en: 'Output' },
+    hint: {
+      ja: '上で指示した成果物そのもの。形式は指示どおり。この見出しの下で見出しを使うときは ### 以下にする',
+      en: 'the deliverable itself, in the form asked for above; if you need headings under this one, use ### or deeper',
+    },
+    aliases: ['成果物', 'deliverable'],
+  },
 ];
+
+/** 自由形式のレシピ（見出し＋出力）の見出し */
+export const FREE_SECTION_KEYS: SectionKey[] = ['headline', 'output'];
+
+/** 見出しの並びが自由形式（出力を含む）か */
+export const isFreeForm = (keys: readonly string[]): boolean => keys.includes('output');
 
 // 「要約と検証」と自作テンプレートで使う標準の見出し。判断用の節と、旧版の「日本語訳」は含めない
 export const ALL_SECTION_KEYS: SectionKey[] = [
@@ -140,11 +157,15 @@ export function sectionTitle(key: string, lang: Lang): string {
 
 // ---- 組み込みテンプレート ----
 
+/** レシピの分類: understand = 資料を読み解く（見出しに分けて保存） / create = 資料から何かを作る（自由形式） / custom = 自作 */
+export type RecipeGroup = 'understand' | 'create' | 'custom';
+
 export interface BuiltinTemplate {
   id: string;
   name: Record<Lang, string>;
   body: Record<Lang, string>;
   sections: SectionKey[]; // {{format}} に入れる見出し
+  group: Exclude<RecipeGroup, 'custom'>;
 }
 
 // 構成は「役割 → 資料 → やること → 回答の形式」。長い資料を先に置き、指示と形式を最後に置くと守られやすい
@@ -152,6 +173,7 @@ export interface BuiltinTemplate {
 export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
   {
     id: 'builtin-summary',
+    group: 'understand',
     name: { ja: '要約', en: 'Summarize' },
     sections: ['headline', 'summary', 'usefulness', 'nextPrompt', 'sources'],
     body: {
@@ -179,6 +201,7 @@ Summarize the material above so that it can be recalled in five seconds when loo
   },
   {
     id: 'builtin-brief',
+    group: 'understand',
     name: { ja: '要点抽出', en: 'Key points' },
     sections: ['headline', 'summary'],
     body: {
@@ -200,6 +223,7 @@ Pull exactly three key points out of the material above.
   },
   {
     id: 'builtin-verify',
+    group: 'understand',
     name: { ja: '情報の精査', en: 'Fact-check' },
     sections: ['headline', 'summary', 'facts', 'unverified', 'sources'],
     body: {
@@ -227,6 +251,7 @@ Check how far the claims in the material above can be trusted.
   },
   {
     id: 'builtin-try',
+    group: 'understand',
     name: { ja: '手順確認', en: 'Steps to try' },
     sections: ['headline', 'prerequisites', 'steps', 'firstStep', 'unverified', 'sources'],
     body: {
@@ -254,6 +279,7 @@ Turn the material above into steps I can follow to try it myself.
   },
   {
     id: 'builtin-decide',
+    group: 'understand',
     name: { ja: '導入判断', en: 'Decide' },
     sections: ['headline', 'summary', 'pros', 'risks', 'alternatives', 'verdict', 'sources'],
     body: {
@@ -279,6 +305,188 @@ Give me what I need to decide whether to use what the material above describes.
 {{format}}`,
     },
   },
+  {
+    id: 'builtin-translate',
+    group: 'understand',
+    name: { ja: '全文翻訳', en: 'Translate' },
+    sections: ['headline', 'translation'],
+    body: {
+      ja: `あなたは正確で読みやすい訳文を書く翻訳者です。
+
+{{source}}
+
+上の資料の本文を、{{lang}}に訳してください。
+- 要約せず、全文を訳してください。意訳でかまいませんが、数字・固有名詞・コマンドは変えないでください。
+- 資料がすでに{{lang}}のときは、「翻訳」の見出しに「訳す必要なし」とだけ書いてください。
+
+{{format}}`,
+      en: `You are a translator who writes accurate, readable translations.
+
+{{source}}
+
+Translate the body of the material above into {{lang}}.
+- Translate all of it; do not summarize. Natural phrasing is fine, but keep numbers, proper nouns and commands unchanged.
+- If the material is already in {{lang}}, write only "No translation needed" under the translation heading.
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-oneline',
+    group: 'create',
+    name: { ja: '一行要約', en: 'One-liner' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `{{source}}
+
+上の資料の中身を、1文で言い表してください。
+- 全角60字以内。何について・何が分かるかが伝わるようにしてください。
+- 誇張や宣伝文句は使わないでください。
+
+{{format}}`,
+      en: `{{source}}
+
+Sum up the material above in one sentence.
+- At most 60 Japanese characters or 120 Latin characters, saying what it is about and what it tells you.
+- No hype or marketing language.
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-tags',
+    group: 'create',
+    name: { ja: 'タグ提案', en: 'Suggest tags' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `あなたは資料を整理する司書です。
+
+{{source}}
+
+上の資料に付けるタグを5〜8個提案してください。
+- 分野、扱っている物・サービスの名前、使いみち（例: 学習、比較検討、手順）を混ぜてください。
+- 1行に、カンマ区切りで並べてください。# は付けないでください。
+- 2行目に、この資料を入れるのに向いたフォルダ名を1つ書いてください。
+
+{{format}}`,
+      en: `You are a librarian who organizes material.
+
+{{source}}
+
+Suggest 5–8 tags for the material above.
+- Mix the field, the names of the things or services it covers, and what it is useful for (e.g. learning, comparison, how-to).
+- Put them on one line, separated by commas, without "#".
+- On the second line, give one folder name that would suit this material.
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-qa',
+    group: 'create',
+    name: { ja: 'Q&Aカード', en: 'Q&A cards' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `あなたは学習用の問題を作る先生です。
+
+{{source}}
+
+上の資料の内容を覚えるための、一問一答を5〜10組作ってください。
+- 「Q: 」「A: 」で始まる2行を1組とし、組の間は空行で区切ってください。
+- 答えは資料の中にあることだけにし、1〜2行で答えられる問いにしてください。
+
+{{format}}`,
+      en: `You are a teacher who writes study questions.
+
+{{source}}
+
+Write 5–10 question-and-answer pairs for remembering the material above.
+- Each pair is two lines starting with "Q: " and "A: ", with a blank line between pairs.
+- Answers must come from the material and fit in one or two lines.
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-post',
+    group: 'create',
+    name: { ja: 'SNS投稿案', en: 'Social post' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `あなたは、読んだものを自分の言葉で紹介するのが上手な書き手です。
+
+{{source}}
+
+上の資料を紹介するSNS投稿の案を3つ書いてください。
+- それぞれ全角140字以内で、切り口を変えてください（要点、意外な点、自分ならどう使うか など）。
+- 資料にないことを足したり、大げさに言ったりしないでください。
+- 各案の末尾に資料のURLを付け、案と案の間は空行で区切ってください。
+
+{{format}}`,
+      en: `You are a writer who is good at sharing what they read in their own words.
+
+{{source}}
+
+Write three draft social media posts that introduce the material above.
+- Each at most 280 characters, each from a different angle (the main point, something surprising, how I might use it, etc.).
+- Do not add anything that is not in the material, and do not exaggerate.
+- End each draft with the material's URL, and separate drafts with a blank line.
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-outline',
+    group: 'create',
+    name: { ja: '記事の構成案', en: 'Article outline' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `あなたは技術ブログの編集者です。
+
+{{source}}
+
+上の資料をもとに、私が自分の記事を書くための構成案を作ってください。
+- 最初に、想定する読者を1行で書いてください。
+- 次に、記事のタイトル案を3つ挙げてください。
+- 続けて、見出し（### ）ごとに、その節で書くことを箇条書きで2〜4行書いてください。
+- 資料にない内容を書くべき節には「（自分で調べる）」と付けてください。
+
+{{format}}`,
+      en: `You are an editor for a tech blog.
+
+{{source}}
+
+Based on the material above, make an outline I can use to write my own article.
+- First, one line on the intended reader.
+- Then three title ideas.
+- Then, for each section heading (###), 2–4 bullet points on what the section should cover.
+- Mark sections that need content not in the material with "(research needed)".
+
+{{format}}`,
+    },
+  },
+  {
+    id: 'builtin-todo',
+    group: 'create',
+    name: { ja: 'ToDo抽出', en: 'To-do list' },
+    sections: FREE_SECTION_KEYS,
+    body: {
+      ja: `{{source}}
+
+上の資料から、私がやるべきこと・試せることを、チェックリストにしてください。
+- 「- [ ] 」で始まる1行1項目にし、動詞で終わる具体的な行動にしてください。
+- 資料から読み取れる行動だけにし、順番に意味があるときはその順に並べてください。
+
+{{format}}`,
+      en: `{{source}}
+
+Turn the material above into a checklist of things I should do or could try.
+- One item per line starting with "- [ ] ", each a concrete action.
+- Only actions that come from the material; keep a meaningful order if there is one.
+
+{{format}}`,
+    },
+  },
 ];
 
 export const DEFAULT_TEMPLATE_ID = 'builtin-summary';
@@ -290,21 +498,28 @@ export interface ResolvedTemplate {
   body: string;
   builtIn: boolean;
   sections: SectionKey[];
+  group: RecipeGroup;
+}
+
+/** 自作テンプレートの見出し（未指定 = 標準の見出し。旧版で作ったもの） */
+export function templateSections(c: Pick<PromptTemplate, 'sections'>): SectionKey[] {
+  const known = (c.sections ?? []).filter((k): k is SectionKey => SECTIONS.some((s) => s.key === k));
+  return known.length ? known : ALL_SECTION_KEYS;
 }
 
 /** nameLang: 一覧に出す名前の言語（表示言語）、bodyLang: プロンプト本文の言語 */
 export function resolveTemplates(custom: PromptTemplate[], nameLang: Lang, bodyLang: Lang = nameLang): ResolvedTemplate[] {
   return [
-    ...BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections })),
+    ...BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: b.name[nameLang], body: b.body[bodyLang], builtIn: true, sections: b.sections, group: b.group })),
     ...[...custom]
       .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-      .map((c) => ({ id: c.id, name: c.name, body: c.body, builtIn: false, sections: ALL_SECTION_KEYS })),
+      .map((c) => ({ id: c.id, name: c.name, body: c.body, builtIn: false, sections: templateSections(c), group: 'custom' as const })),
   ];
 }
 
 // ---- プロンプト生成 ----
 
-export const PROMPT_SOURCE_MAX = 30_000; // 資料部分の上限（文字）。超えたら末尾を省略する
+export const PROMPT_SOURCE_MAX = 60_000; // 資料部分の上限（文字）。超えたら末尾を省略する
 
 const L = {
   ja: { title: 'タイトル', url: 'URL', site: 'サイト', saved: '保存日時', memo: '私のメモ', frag: '断片', omitted: '（文字数が多いため、以降は省略しました）' },
@@ -361,8 +576,14 @@ const RULES = {
 - Write the answer in ${lang}.`,
 };
 
+const FREE_NOTE = {
+  ja: (out: string) => `- 「${out}」の見出しの下には、上で指示した成果物を指示どおりの形で書いてください。そこで見出しが必要なら ### 以下を使ってください。`,
+  en: (out: string) => `- Under the "${out}" heading, write the deliverable asked for above, in the form asked for. If you need headings there, use ### or deeper.`,
+};
+
 export function formatBlock(keys: SectionKey[], langs: Lang | PromptLangs): string {
   const { bodyLang, headLang, answerLang } = asLangs(langs);
+  const free = isFreeForm(keys) ? `\n${FREE_NOTE[bodyLang](SECTIONS.find((x) => x.key === 'output')!.title[headLang])}` : '';
   const heads = keys
     .map((k) => {
       const s = SECTIONS.find((x) => x.key === k)!;
@@ -370,7 +591,7 @@ export function formatBlock(keys: SectionKey[], langs: Lang | PromptLangs): stri
       return `## ${s.title[headLang]}\n${hint}`;
     })
     .join('\n\n');
-  return `${RULES[bodyLang](answerLang)}\n\n\`\`\`markdown\n${heads}\n\`\`\``;
+  return `${RULES[bodyLang](answerLang)}${free}\n\n\`\`\`markdown\n${heads}\n\`\`\``;
 }
 
 const esc = (v: string) => v.replace(/"/g, "'");
@@ -511,7 +732,8 @@ export function parseAnswer(raw: string, expected: SectionKey[] = ALL_SECTION_KE
     found.get(key)!.push(line);
   };
   for (const line of lines) {
-    const k = headingKey(line);
+    // 「出力」より後ろは自由形式の成果物なので、見出しとして読まない
+    const k = cur === 'output' ? null : headingKey(line);
     if (k) {
       cur = k;
       if (!found.has(k)) {
@@ -546,6 +768,30 @@ export function cleanTitle(body: string): string {
 /** 回答の「見出し」（旧版の「日本語タイトル」も）を1行のタイトルにする */
 export function answerHeadline(a: Pick<AiAnswer, 'sections'>): string {
   return cleanTitle(a.sections.find((s) => s.key === 'headline' || s.key === 'jaTitle')?.body ?? '');
+}
+
+/**
+ * 一覧・詳細の「AI要約」に出す回答。要点（summary）のある最新の回答を優先し、なければ最新の回答。
+ * SNS投稿案などを作っても、一覧の要約が置き換わらないようにする。list は新しい順でなくてもよい
+ */
+export function primaryAnswer<T extends Pick<AiAnswer, 'sections' | 'parseStatus' | 'createdAt'>>(list: T[]): T | undefined {
+  const ok = list.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt);
+  return ok.find((a) => a.sections.some((s) => s.key === 'summary')) ?? ok[0];
+}
+
+/**
+ * 回答を貼り付けやすいMarkdownにする。自由形式は「出力」の中身だけ、
+ * 見出し方式は「# 見出し」に続けて各節を「## 節の名前」で並べる。
+ */
+export function answerMarkdown(a: Pick<AiAnswer, 'sections' | 'raw' | 'parseStatus'>, lang: Lang): string {
+  if (a.parseStatus === 'failed') return a.raw.trim();
+  const out = a.sections.find((s) => s.key === 'output');
+  if (out) return out.body.trim();
+  const head = answerHeadline(a);
+  const body = a.sections
+    .filter((s) => s.key !== 'headline' && s.key !== 'jaTitle' && s.body.trim())
+    .map((s) => (s.key === 'intro' ? s.body.trim() : `## ${sectionTitle(s.key, lang)}\n\n${s.body.trim()}`));
+  return [head ? `# ${head}` : '', ...body].filter(Boolean).join('\n\n');
 }
 
 /** 一覧で使う回答の要点。カード（大）で全文に近く見せられるよう長めに持つ（表示側で行数を切る） */

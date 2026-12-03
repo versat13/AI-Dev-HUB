@@ -24,10 +24,11 @@ const ANSWER = `## 見出し
 describe('日本語訳', () => {
   beforeEach(async () => { for (const t of db.tables) await t.clear(); });
 
-  it('既定の見出しに旧版の「日本語訳」は含まれない', () => {
+  it('既定の見出しに「日本語訳」は含まれない（翻訳は v1.3.9 の「全文翻訳」レシピだけ）', () => {
     expect(ALL_SECTION_KEYS).not.toContain('translation');
     expect(ALL_SECTION_KEYS[0]).toBe('headline');
-    expect(resolveTemplates([], 'ja').some((x) => x.id === 'builtin-translate')).toBe(false);
+    const tr = resolveTemplates([], 'ja').find((x) => x.id === 'builtin-translate');
+    expect(tr?.sections).toEqual(TRANSLATION_KEYS);
   });
 
   it('回答を読み取り、タイトルの装飾を外す', () => {
