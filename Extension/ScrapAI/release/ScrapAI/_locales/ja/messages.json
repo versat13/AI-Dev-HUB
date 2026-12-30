@@ -11,6 +11,12 @@
   "saving": {
     "message": "保存中…"
   },
+  "viewAnswer": {
+    "message": "回答を見る"
+  },
+  "includeMemo": {
+    "message": "自分のメモを含める"
+  },
   "checkSend": {
     "message": "送信内容を確認"
   },
@@ -120,7 +126,7 @@
     "message": "管理画面"
   },
   "searchPlaceholder": {
-    "message": "タイトル・URL・メモ・本文を検索"
+    "message": "話題・種類・メモ・本文などを検索"
   },
   "filters": {
     "message": "絞り込み"

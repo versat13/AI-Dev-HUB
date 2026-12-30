@@ -35,7 +35,7 @@ export function ScrapList(props: {
   selectable?: boolean;
   selection?: Set<string>;
   onToggleSelect?: (id: string) => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, tab?: 'ai') => void;
 }) {
   const { data, params } = props;
   // カード（大）では、AI要約を出さないカードに最初の断片の冒頭を長めに出す（表示の切り替えに関係なく）
@@ -113,6 +113,7 @@ export function ScrapList(props: {
               categories={catMap}
               density={props.density}
               face={props.face}
+              hit={data.hits?.get(s.id)}
               preview={previews?.get(s.id)}
               thumb={thumbs.get(s.id)}
               aiRun={props.aiRun ? { job: jobs[s.id], onRun: props.aiRun } : undefined}
@@ -133,7 +134,7 @@ export function ScrapList(props: {
 export function ListBrowser(props: {
   settings: Settings;
   barExtra?: ComponentChildren; // 検索欄の右に並べるボタン（サイドパネル）
-  onOpen: (id: string) => void;
+  onOpen: (id: string, tab?: 'ai') => void;
   activeId?: string | null;
 }) {
   const [params, setParams0] = useState<ListParams>({
@@ -212,9 +213,9 @@ export function ListBrowser(props: {
           hideCount
           aiRun={setReviewId}
           activeId={props.activeId}
-          onOpen={(id) => {
+          onOpen={(id, tab) => {
             previous.current = document.activeElement as HTMLElement;
-            props.onOpen(id);
+            props.onOpen(id, tab);
           }}
         />
       </div>
@@ -237,7 +238,9 @@ export function FaceToggle({ value, onChange, compact }: { value: Settings['list
 /** 一覧からも、送信前に実際のプロンプトを確認できるようにする。 */
 function SendReview({ id, close }: { id: string; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState<{ settings: Settings; name: string; recipe: string; templateId: string; prompt: string }>();
+  const [draft, setDraft] = useState<{ settings: Settings; name: string; recipe: string; templateId: string; prompt: string; withMemo?: string }>();
+  const [includeMemo, setIncludeMemo] = useState(false);
+  const prompt = (includeMemo && draft?.withMemo ? draft.withMemo : draft?.prompt) ?? '';
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const el = dialog.current!;
@@ -248,9 +251,9 @@ function SendReview({ id, close }: { id: string; close: () => void }) {
       const svc = pickService(settings);
       const name = settings.aiButtonService === GEMINI_API ? t('geminiApiName')
         : svc?.id === settings.aiButtonService ? svc.name : '';
-      const built = await promptFor(id, settings, settings.aiButtonTemplateId);
-      if (!name || !built?.prompt.trim()) throw new Error();
-      if (active) setDraft({ settings, name, recipe: built.tpl.name, templateId: built.tpl.id, prompt: built.prompt });
+      const built = await promptFor(id, settings, settings.aiButtonTemplateId, { reviewMemo: true });
+      if (!name || !built || (!built.prompt.trim() && !built.withMemo?.trim())) throw new Error();
+      if (active) setDraft({ settings, name, recipe: built.tpl.name, templateId: built.tpl.id, prompt: built.prompt, withMemo: built.withMemo });
     }
     void prepare().catch(() => { if (active) setFailed(true); });
     return () => { active = false; el.close(); };
@@ -261,13 +264,15 @@ function SendReview({ id, close }: { id: string; close: () => void }) {
       {draft ? (
         <>
           <p>{draft.recipe} · {draft.name}</p>
-          <pre class="frag-text" tabIndex={0}>{draft.prompt}</pre>
+          {draft.withMemo && <label class="check"><input type="checkbox" checked={includeMemo}
+            onChange={(e) => setIncludeMemo(e.currentTarget.checked)} />{t('includeMemo')}</label>}
+          <pre class="frag-text" tabIndex={0}>{prompt}</pre>
         </>
       ) : <p role="status">{failed ? t('aiRunFailed') : '…'}</p>}
       <div class="send-actions">
         <button autoFocus onClick={close}>{t('cancel')}</button>
-        {draft && <button class="primary" onClick={() => {
-          void runAi(draft.settings, id, { serviceId: draft.settings.aiButtonService, templateId: draft.templateId, reviewedPrompt: draft.prompt });
+        {draft && <button class="primary" disabled={!prompt.trim()} onClick={() => {
+          void runAi(draft.settings, id, { serviceId: draft.settings.aiButtonService, templateId: draft.templateId, reviewedPrompt: prompt });
           close();
         }}>{t('sendTo', draft.name)}</button>}
       </div>

@@ -11,6 +11,12 @@
   "saving": {
     "message": "Saving…"
   },
+  "viewAnswer": {
+    "message": "View answer"
+  },
+  "includeMemo": {
+    "message": "Include my notes"
+  },
   "checkSend": {
     "message": "Review before sending"
   },
@@ -120,7 +126,7 @@
     "message": "Manage all"
   },
   "searchPlaceholder": {
-    "message": "Search title, URL, notes and text"
+    "message": "Search topics, types, notes and text"
   },
   "filters": {
     "message": "Filters"

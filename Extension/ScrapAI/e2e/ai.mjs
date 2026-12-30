@@ -276,11 +276,11 @@ await mg.waitForTimeout(400);
 let main = await mg.locator('.m-main').innerText();
 check('絞り込み: AI要約なしに出ない', !main.includes('テスト記事') && main.includes('別の記事'));
 await mg.locator('.filter-pop .filters select').nth(1).selectOption('any');
-await mg.getByPlaceholder('タイトル・URL・メモ・本文を検索').fill('続きを調べて');
-await mg.waitForTimeout(500);
+await mg.getByRole('searchbox', { name: /話題・種類/ }).fill('続きを調べて');
+await mg.locator('.m-main .search-hit mark').filter({hasText:'続きを調べて'}).first().waitFor({timeout:8000});
 main = await mg.locator('.m-main').innerText();
 check('検索: AIの回答の本文で見つかる', main.includes('テスト記事') && !main.includes('別の記事'));
-await mg.getByPlaceholder('タイトル・URL・メモ・本文を検索').fill('');
+await mg.getByRole('searchbox', { name: /話題・種類/ }).fill('');
 
 // テンプレート管理: 複製→編集→保存→詳細で選べる
 await mg.locator('.m-nav').getByRole('button', { name: 'プロンプト', exact: true }).click();

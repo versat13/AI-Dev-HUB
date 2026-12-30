@@ -844,3 +844,6 @@ button.danger.solid { background: var(--err); border-color: var(--err); color: #
 .send-review::backdrop { background: rgb(15 26 54 / 38%); }
 .send-review pre { max-height: 46vh; overflow: auto; background: var(--paper); padding: 10px; margin: 8px 0 14px; }
 .capture:has(.send-review[open]) { min-height: 480px; }
+
+.search-hit > span { color: var(--ink-3); font-size: 12px; margin-right: 4px; }
+.search-hit mark { background: var(--accent-soft); color: var(--accent); font-weight: 700; }

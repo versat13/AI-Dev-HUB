@@ -10,6 +10,7 @@ import { GEMINI_API } from './types';
 export const BATCH_KEY = 'aiBatch';
 
 export interface Batch {
+  includeMemo?: boolean;
   serviceId: string;
   templateId: string;
   queue: string[]; // まだ始めていない項目
@@ -54,7 +55,7 @@ export async function pickTargets(ids: string[], templateId: string, skipExistin
 }
 
 export interface BatchDeps {
-  run: (scrapId: string, serviceId: string, templateId: string) => Promise<unknown>; // 1件を始める（待たなくてよい）
+  run: (scrapId: string, serviceId: string, templateId: string, includeMemo?: boolean) => Promise<unknown>; // 1件を始める（待たなくてよい）
   wait: (ms: number) => Promise<void>;
   now?: () => number;
 }
@@ -79,14 +80,14 @@ async function advance(deps: BatchDeps): Promise<void> {
     }
     const [id, ...rest] = b.queue;
     await putBatch({ ...b, queue: rest, current: id! });
-    return { id: id!, serviceId: b.serviceId, templateId: b.templateId };
+    return { id: id!, serviceId: b.serviceId, templateId: b.templateId, includeMemo: b.includeMemo };
   });
   // 実行は待たない（Gemini API はここで終わりの知らせまで進むため、ロックの外で動かす）
-  if (next) void deps.run(next.id, next.serviceId, next.templateId);
+  if (next) void deps.run(next.id, next.serviceId, next.templateId, next.includeMemo);
 }
 
 export async function startBatch(
-  input: { ids: string[]; serviceId: string; templateId: string; skipExisting: boolean },
+  input: { ids: string[]; serviceId: string; templateId: string; skipExisting: boolean; includeMemo?: boolean },
   deps: BatchDeps,
 ): Promise<{ ok: boolean; reason?: string; total?: number; skipped?: number }> {
   const started = await locked(async () => {
@@ -96,6 +97,7 @@ export async function startBatch(
     await putBatch({
       serviceId: input.serviceId,
       templateId: input.templateId,
+      includeMemo: input.includeMemo === true,
       queue: targets,
       current: null,
       total: targets.length,

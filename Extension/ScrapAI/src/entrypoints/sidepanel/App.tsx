@@ -17,6 +17,7 @@ interface OpenRequest {
  * 保存ボタンは置かない（activeTab は拡張機能アイコンをクリックしたタブにしか付与されないため）。
  */
 export function App({ settings }: { settings: Settings }) {
+  const [answerId, setAnswerId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // 「サイドパネルを自動で閉じない」（設定画面）。パネルを開いたまま設定を変えても反映する
   const keepRef = useRef(settings.panelKeepOpen);
@@ -69,9 +70,10 @@ export function App({ settings }: { settings: Settings }) {
       {selectedId && (
         <DetailView
           key={selectedId}
+          initialTab={answerId === selectedId ? 'ai' : 'body'}
           scrapId={selectedId}
           closeLabel={t('back')}
-          onClose={() => setSelectedId(null)}
+          onClose={() => { setAnswerId(null); setSelectedId(null); }}
           onOpenOther={(id) => setSelectedId(id)}
         />
       )}
@@ -80,7 +82,10 @@ export function App({ settings }: { settings: Settings }) {
         <ListBrowser
           activeId={selectedId}
           settings={settings}
-          onOpen={setSelectedId}
+          onOpen={(id, tab) => {
+            setAnswerId(tab === 'ai' ? id : null);
+            setSelectedId(id);
+          }}
           barExtra={
             <>
               <button class="icon-btn" aria-label={t('openManager')} title={t('openManager')} onClick={() => openManager()}>

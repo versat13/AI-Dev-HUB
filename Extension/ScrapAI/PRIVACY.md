@@ -7,6 +7,7 @@
 ScrapAI は、あなたが保存したページの情報を **お使いのブラウザの中（IndexedDB）にだけ** 保存します。開発者はサーバーを持たず、あなたのデータを受け取りません。
 
 - **外部への送信はありません。** アクセス解析・広告・トラッキングもありません。
+- **メモの扱い:** 一覧・詳細・一括依頼・ノート作成でAIに渡すプロンプトには、既定でメモ欄を含めません。「自分のメモを含める」で追加できます。本文やタイトル自体に書かれた内容は除外されません。書き出しは別設定です。
 - **AIのAPIは、あなたがGeminiのAPIキーを入れたときだけ呼びます（任意）。** 既定では呼びません。AIに渡すときは、あなたが選んだAIサービス（ChatGPT・Claude・Gemini、または自分で追加したもの）の画面を開き、プロンプトを入力欄に入れます（設定でコピー＆貼り付けにもできます）。カードの「AIに依頼」は内容と送り先の確認画面を開きます。送信を選ぶと設定したサービスにプロンプトを渡し、回答を取り込みます。
 - **Gemini APIを使う場合**は、プロンプトに含まれる資料の本文がGoogleのサーバー（generativelanguage.googleapis.com）に送られます。APIキーはこの端末にだけ保存し、同期ファイルや書き出しには含めません。その後の扱いは各サービスの規約に従います。
 - **同期はあなたのフォルダだけを使います。** 同期を使う場合、あなたが選んだPC上のフォルダにファイルを書き出し、読み込みます。そのフォルダをクラウドと同期するかどうかは、あなたが使うクラウドサービス（Google Drive など）の設定によります。
@@ -33,6 +34,7 @@ ScrapAI は、あなたが保存したページの情報を **お使いのブラ
 ScrapAI stores the pages you save **only inside your browser (IndexedDB)**. The developer runs no server and never receives your data.
 
 - **Nothing is sent to the developer or any third party.** No analytics, ads or tracking.
+- **Personal notes:** AI prompts from the list, details, batch requests and combined notes omit the personal memo field by default. Choose “Include my notes” to add it. Text in titles and article bodies remains part of the material. Exports have separate settings.
 - **The AI API is called only if you enter a Gemini API key (optional).** By default it is not called. To use an AI, ScrapAI opens the AI service you choose (ChatGPT, Claude, Gemini or one you added) and fills in the prompt (or you can copy and paste). The “Ask AI” button on a card shows the prompt and destination. Confirming sends the prompt to the configured service and imports the answer.
 - **If you use the Gemini API,** the text of the material in the prompt is sent to Google's servers (generativelanguage.googleapis.com). The API key is stored only on this device and is not included in sync files or exports. What happens next is governed by that service’s terms.
 - **Sync uses only your own folder.** If you use sync, ScrapAI writes and reads a file in a folder on your computer that you choose. Whether that folder is synced to the cloud depends on your own cloud app (such as Google Drive).

@@ -43,6 +43,7 @@ export function BulkAiMenu({ ids, close, onNote, onOpen, initialMode = 'each' }:
   const [settings, setSettings] = useState<Settings | null>(null);
   const [templateId, setTemplateId] = useState('');
   const [serviceId, setServiceId] = useState('');
+  const [includeMemo, setIncludeMemo] = useState(false);
   const [skip, setSkip] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -58,7 +59,7 @@ export function BulkAiMenu({ ids, close, onNote, onOpen, initialMode = 'each' }:
   async function start() {
     if (mode === 'note') return makeNote();
     setBusy(true);
-    const r = await startAiBatch(settings!, { ids, serviceId, templateId, skipExisting: skip });
+    const r = await startAiBatch(settings!, { ids, serviceId, templateId, includeMemo, skipExisting: skip });
     setBusy(false);
     if (!r.ok) return onNote(t(REASONS[r.reason ?? ''] ?? 'aiBatchFailed'));
     onNote(r.total ? t('aiBatchStarted', r.total, r.skipped ?? 0) : t('aiBatchNothing', r.skipped ?? 0));
@@ -67,7 +68,7 @@ export function BulkAiMenu({ ids, close, onNote, onOpen, initialMode = 'each' }:
 
   async function makeNote() {
     setBusy(true);
-    const r = await startAiNote(settings!, { ids, serviceId, templateId, title: t('noteTitleDraft', ids.length) });
+    const r = await startAiNote(settings!, { ids, serviceId, templateId, includeMemo, title: t('noteTitleDraft', ids.length) });
     setBusy(false);
     if (!r.ok) return onNote(t(REASONS[r.reason ?? ''] ?? 'aiBatchFailed'));
     onNote(t('noteCreated', ids.length));
@@ -107,6 +108,10 @@ export function BulkAiMenu({ ids, close, onNote, onOpen, initialMode = 'each' }:
           {t('aiBatchSkip')}
         </label>
       )}
+      <label class="check small">
+        <input type="checkbox" checked={includeMemo} onChange={e => setIncludeMemo(e.currentTarget.checked)} />
+        {t('includeMemo')}
+      </label>
       <p class="help">{mode === 'note' ? t('aiNoteHelp') : serviceId === GEMINI_API ? t('aiBatchHelpApi') : t('aiBatchHelpTab')}</p>
       <button class="primary" disabled={busy || !ids.length || (mode === 'note' && ids.length < 2)} onClick={start}>
         {mode === 'note' ? t('aiNoteRun', ids.length) : t('aiBatchRun', ids.length)}

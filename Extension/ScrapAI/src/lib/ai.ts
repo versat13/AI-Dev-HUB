@@ -778,7 +778,12 @@ export function buildPrompt(
   labelOf?: (label: string) => string,
   sources?: Parameters<typeof materialsBlock>[0], // ノート: 元の項目たち（あれば、これを資料にする）
   vocab?: Vocab, // 分類: 既存の話題・AIが作った種類（使い回させる）
+  includeMemo = true,
 ): string {
+  if (!includeMemo) {
+    scrap = { ...scrap, memo: '' };
+    sources = sources?.map(s => ({ ...s, scrap: { ...s.scrap, memo: '' } }));
+  }
   const l = asLangs(langs);
   // 短くした資料: 今のAI要約（あれば）＋本文の先頭
   if (tpl.brief && !sources) {

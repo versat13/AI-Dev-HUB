@@ -50,9 +50,36 @@ describe('一括AI', () => {
     const { promptFor } = await import('./ai-run');
     const id = await save(1);
     const preview = '表示した部分のみ';
-    const result = await promptFor(id, DEFAULT_SETTINGS, 'builtin-summary', preview);
+    const result = await promptFor(id, DEFAULT_SETTINGS, 'builtin-summary', { reviewedPrompt: preview });
     expect(result?.prompt).toBe(preview);
     expect((await promptFor(id, DEFAULT_SETTINGS, 'builtin-summary'))?.prompt).toContain('https://ex.com/1');
+  });
+
+  it('メモは明示したときだけ元記事とノートのプロンプトに入る', async () => {
+    const { promptFor } = await import('./ai-run');
+    const { createNote } = await import('./notes');
+    const id = await save(2);
+    await db.scraps.update(id, { memo: '自分だけの備忘録' });
+    const note = await createNote({ sourceIds: [id], title: 'まとめ' });
+    for (const target of [id, note.id]) {
+      const result = await promptFor(target, DEFAULT_SETTINGS, 'builtin-summary', { reviewMemo: true });
+      expect(result?.prompt).not.toContain('自分だけの備忘録');
+      expect(result?.withMemo).toContain('自分だけの備忘録');
+      expect((await promptFor(target, DEFAULT_SETTINGS, 'builtin-summary', { includeMemo: true }))?.prompt).toEqual(result?.withMemo);
+    }
+  });
+
+  it('一括依頼でメモの選択を次の項目にも渡す', async () => {
+    const ids = [await save(3), await save(4)];
+    const selected: boolean[] = [];
+    const d = { ...deps().d, run: async (_id: string, _service: string, _template: string, include?: boolean) => {
+      selected.push(!!include);
+    } };
+    await startBatch({ ids, serviceId: 'claude', templateId: 'builtin-summary', skipExisting: false, includeMemo: true }, d);
+    await flush();
+    await batchItemEnded(ids[0]!, true, undefined, d);
+    await flush();
+    expect(selected).toEqual([true, true]);
   });
 
   it('完了と重なった定期連絡で処理中に戻らず、別の項目も消えない', async () => {

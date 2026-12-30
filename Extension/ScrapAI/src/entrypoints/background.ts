@@ -46,6 +46,7 @@ interface AiAnswerMessage {
   auto?: boolean; // AIボタンの自動取り込み
 }
 interface AiRunMessage {
+  includeMemo?: boolean;
   reviewedPrompt?: string;
   fragmentIds?: string[];
   type: 'ai-run';
@@ -54,6 +55,7 @@ interface AiRunMessage {
   templateId?: string;
 }
 interface AiBatchMessage {
+  includeMemo?: boolean;
   type: 'ai-batch';
   ids: string[];
   serviceId: string;
@@ -61,6 +63,7 @@ interface AiBatchMessage {
   skipExisting: boolean;
 }
 interface AiNoteMessage {
+  includeMemo?: boolean;
   type: 'ai-note';
   ids: string[];
   serviceId: string;
@@ -244,8 +247,8 @@ async function handleAiOpen(msg: AiOpenMessage): Promise<{ ok: boolean; tabId?: 
 
 // ---- 一括AI（ai-batch.ts）。1件の実行は handleAiRun と同じ。終わりの知らせで次へ進む ----
 const batchDeps: BatchDeps = {
-  run: async (scrapId, serviceId, templateId) => {
-    await handleAiRun({ type: 'ai-run', scrapId, serviceId, templateId });
+  run: async (scrapId, serviceId, templateId, includeMemo) => {
+    await handleAiRun({ type: 'ai-run', scrapId, serviceId, templateId, includeMemo });
     void watchStall(scrapId);
   },
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -304,8 +307,10 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
   };
   try {
     const serviceId = msg.serviceId ?? settings.aiButtonService;
-    const built = await promptFor(msg.scrapId, settings, msg.templateId ?? settings.aiButtonTemplateId, msg.reviewedPrompt);
-    if (!built) return await fail('no-scrap');
+    const built = await promptFor(msg.scrapId, settings, msg.templateId ?? settings.aiButtonTemplateId, {
+      reviewedPrompt: msg.reviewedPrompt, includeMemo: msg.includeMemo,
+    });
+    if (!built?.prompt.trim()) return await fail('no-scrap');
     await setJob(msg.scrapId, { state: 'running', long: serviceId === GEMINI_API });
 
     if (serviceId === GEMINI_API) {
@@ -369,7 +374,7 @@ async function handleAiNote(msg: AiNoteMessage): Promise<{ ok: boolean; noteId?:
   const ids = (await db.scraps.bulkGet(msg.ids)).filter((s) => !!s).map((s) => s!.id);
   if (ids.length === 0) return { ok: false, reason: 'no-scrap' };
   const note = await createNote({ sourceIds: ids, title: msg.title });
-  const r = await handleAiRun({ type: 'ai-run', scrapId: note.id, serviceId: msg.serviceId, templateId: msg.templateId });
+  const r = await handleAiRun({ type: 'ai-run', scrapId: note.id, serviceId: msg.serviceId, templateId: msg.templateId, includeMemo: msg.includeMemo });
   return { ok: true, noteId: note.id, reason: r.ok ? undefined : 'run' };
 }
 

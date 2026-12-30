@@ -29,7 +29,9 @@ import { addTopic, pendingTopics, setGenre, topicKey } from '@/lib/classify-db';
 import { getSettings } from '@/lib/settings';
 
 /** 項目の詳細: タイトル・評価・ピン・カテゴリ・メモ・断片・アーカイブ操作 */
+export type DetailTab = 'body' | 'organize' | 'ai';
 export function DetailView(props: {
+  initialTab?: DetailTab;
   scrapId: string;
   onClose?: () => void;
   closeLabel?: string;
@@ -47,7 +49,7 @@ export function DetailView(props: {
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
   const [newCat, setNewCat] = useState('');
-  const [aiVisited, setAiVisited] = useState(false);
+  const [aiVisited, setAiVisited] = useState(props.initialTab === 'ai');
   const tabs = useRef<HTMLDivElement>(null);
   // 本文の翻訳（表示だけ。保存しない）
   const [trFrags, setTrFrags] = useState<Map<string, string> | null>(null);
@@ -59,7 +61,7 @@ export function DetailView(props: {
     const h = setTimeout(() => setMenuNote(''), 4000);
     return () => clearTimeout(h);
   }, [menuNote]);
-  const [tab, setTab] = useState<'body' | 'organize' | 'ai'>('body');
+  const [tab, setTab] = useState<DetailTab>(props.initialTab ?? 'body');
   const chooseTab = (v: typeof tab) => {
     if (v === 'ai') setAiVisited(true);
     setTab(v);

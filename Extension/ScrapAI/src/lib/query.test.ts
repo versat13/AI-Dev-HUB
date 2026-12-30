@@ -137,3 +137,19 @@ describe('domainCounts / isFiltered', () => {
     expect(isFiltered(P({ view: 'archived' }))).toBe(true);
   });
 });
+
+it('確定した話題・種類・本文・メモの複合検索は全角と半角を区別しない', () => {
+  const x = scrap({ id: 'x', genre: 'research', categoryIds: ['t'], aiTopics: ['未採用'], memo: '分科会' });
+  const find = (q: string) => filterScraps([x], P({ q }), new Map([['x', '樹冠']]), new Map([['t', '緑化RAG']]));
+  expect(find('研究・データ 緑化ｒａｇ　樹冠 分科会')).toEqual([x]);
+  expect(find('Research')).toEqual([x]);
+  expect(find('未採用')).toEqual([]);
+});
+
+it('検索の抜粋は全角英数に対応し、長い前後を省略して一致語を残す', async () => {
+  const { searchHit, searchTerms } = await import('./query');
+  const hit = searchHit('memo', '背景'.repeat(18) + 'ＲＡＧ' + '内容'.repeat(60), searchTerms('rag'));
+  expect(hit?.match).toBe('RAG');
+  expect(hit?.before.startsWith('…')).toBe(true);
+  expect(hit?.after.endsWith('…')).toBe(true);
+});

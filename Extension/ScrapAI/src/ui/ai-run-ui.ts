@@ -36,7 +36,7 @@ export async function ensureAiAccess(s: Settings, serviceId: string): Promise<'o
 /** 一括AIを始める。'ok' 以外は理由（busy: 別の一括AIが動いている、no-key: Gemini APIのキーがない など） */
 export async function startAiBatch(
   s: Settings,
-  input: { ids: string[]; serviceId: string; templateId: string; skipExisting: boolean },
+  input: { includeMemo: boolean; ids: string[]; serviceId: string; templateId: string; skipExisting: boolean },
 ): Promise<{ ok: boolean; reason?: string; total?: number; skipped?: number }> {
   const access = await ensureAiAccess(s, input.serviceId);
   if (access !== 'ok') return { ok: false, reason: access };
@@ -47,7 +47,7 @@ export async function startAiBatch(
 /** 選んだ項目をまとめてノートを作り、AIに渡す */
 export async function startAiNote(
   s: Settings,
-  input: { ids: string[]; serviceId: string; templateId: string; title: string },
+  input: { includeMemo: boolean; ids: string[]; serviceId: string; templateId: string; title: string },
 ): Promise<{ ok: boolean; reason?: string; noteId?: string }> {
   const access = await ensureAiAccess(s, input.serviceId);
   if (access !== 'ok') return { ok: false, reason: access };

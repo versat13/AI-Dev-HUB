@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
 import type { SaveMode, SaveOutcome, Settings } from '@/lib/types';
 import { ListBrowser } from '@/ui/ListBrowser';
 import { Icon } from '@/ui/icons';
-import { DetailView } from '@/ui/DetailView';
+import { DetailView, type DetailTab } from '@/ui/DetailView';
 import { openInSidePanel, openManager } from '@/ui/nav';
 
 type Banner =
@@ -18,6 +18,11 @@ type Banner =
 export function App({ settings }: { settings: Settings }) {
   const [banner, setBanner] = useState<Banner | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null); // ポップアップの中で詳細を見る（サイドパネルは開かない）
+  const [initialTab, setInitialTab] = useState<DetailTab>('body');
+  function openDetail(id: string, tab: DetailTab = 'body') {
+    setInitialTab(tab);
+    setDetailId(id);
+  }
   const [pageTitle, setPageTitle] = useState('');
   useEffect(() => {
     void browser.tabs.query({ active: true, currentWindow: true })
@@ -82,10 +87,11 @@ export function App({ settings }: { settings: Settings }) {
         <main class="popup detail">
           <DetailView
             key={detailId}
+            initialTab={initialTab}
             scrapId={detailId}
             closeLabel={t('back')}
             onClose={() => setDetailId(null)}
-            onOpenOther={(id) => setDetailId(id)}
+            onOpenOther={openDetail}
           />
         </main>
       )}
@@ -114,12 +120,12 @@ export function App({ settings }: { settings: Settings }) {
             banner={banner}
             onSave={save}
             onUndo={undo}
-            onOpen={(id) => setDetailId(id)}
+            onOpen={openDetail}
             onRetry={() => save('auto')}
           />
         )}
 
-        <ListBrowser activeId={detailId} settings={settings} onOpen={(id) => setDetailId(id)} />
+        <ListBrowser activeId={detailId} settings={settings} onOpen={openDetail} />
       </main>
     </>
   );
@@ -129,7 +135,7 @@ function ResultBanner(props: {
   banner: Exclude<Banner, { kind: 'saving' }>;
   onSave: (mode: SaveMode) => void;
   onUndo: (o: SaveOutcome) => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, tab?: DetailTab) => void;
   onRetry: () => void;
 }) {
   const { banner } = props;
@@ -172,6 +178,8 @@ function ResultBanner(props: {
           </>
         )}
         {o.scrapId && <button class="open-saved" onClick={() => props.onOpen(o.scrapId!)}>{t('openDetail')}</button>}
+        {o.scrapId && <button class="organize-saved" onClick={() => props.onOpen(o.scrapId!, 'organize')}>{t('organize')}</button>}
+        {o.scrapId && <button onClick={() => props.onOpen(o.scrapId!, 'ai')}>{t('aiStepAsk')}</button>}
         {canUndo && <button onClick={() => props.onUndo(o)}>{t('undo')}</button>}
       </div>
       {o.snapshot && o.scrapId && <SnapshotOffer outcome={o} onTaken={(id) => (o.addedSnapshotId = id)} />}

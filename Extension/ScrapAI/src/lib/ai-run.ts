@@ -72,8 +72,8 @@ export async function promptFor(
   scrapId: string,
   settings: Pick<Settings, 'locale' | 'aiPromptLang'>,
   templateId: string,
-  reviewedPrompt?: string,
-): Promise<{ prompt: string; tpl: ResolvedTemplate } | null> {
+  options: { reviewedPrompt?: string; includeMemo?: boolean; reviewMemo?: boolean } = {},
+): Promise<{ prompt: string; tpl: ResolvedTemplate; withMemo?: string } | null> {
   const scrap = await db.scraps.get(scrapId);
   if (!scrap) return null;
   const uiCode = browser.i18n.getUILanguage();
@@ -83,11 +83,17 @@ export async function promptFor(
   const templates = resolveTemplates(await listCustomTemplates(), lang, langs.bodyLang);
   const tpl = templates.find((x) => x.id === templateId) ?? templates[0]!;
   // 詳細で確認した資料を再取得すると、除外した断片が戻ってしまう。
+  const { reviewedPrompt, includeMemo = false, reviewMemo = false } = options;
   if (reviewedPrompt !== undefined) return { prompt: reviewedPrompt, tpl };
   const frags = await listFragments(scrapId);
   // ノートは元の項目たちを資料にする
   const sources = isNote(scrap) ? await noteSources(scrap) : undefined;
-  return { prompt: buildPrompt(tpl, scrap, frags, langs, (l) => fragLabel(l, langs.bodyLang), sources, await loadVocab()), tpl };
+  const vocab = await loadVocab();
+  const render = (include: boolean) => buildPrompt(tpl, scrap, frags, langs, l => fragLabel(l, langs.bodyLang), sources, vocab, include);
+  const prompt = render(includeMemo);
+  if (!reviewMemo || (!scrap.memo && !sources?.some(s => s.scrap.memo))) return { prompt, tpl };
+  const withMemo = render(true);
+  return { prompt, tpl, withMemo: withMemo !== prompt ? withMemo : undefined };
 }
 
 /** Gemini API のキーとして明らかにおかしい（途中に空白や改行がある・極端に短い）か。形式（AIza / AQ.）は決め打ちしない */

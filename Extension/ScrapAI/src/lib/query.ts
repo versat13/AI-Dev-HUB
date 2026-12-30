@@ -1,3 +1,4 @@
+import { genreLabel } from './classify';
 import type { Scrap } from './types';
 
 // 一覧の検索・絞り込み・並び替え（仕様書5章）。DBに依存しない純粋関数にしてテストしやすくする。
@@ -52,14 +53,43 @@ function inView(s: Scrap, view: ViewMode): boolean {
   return view === 'archived' ? s.archivedAt != null : s.archivedAt == null;
 }
 
-/** 検索語をすべて含む（AND）か。検索対象はタイトル・URL・ドメイン・メモ・概要と、渡された断片テキスト */
-function matchesQuery(s: Scrap, q: string, fragText?: Map<string, string>): boolean {
-  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
-  const hay = [s.title, s.originalTitle ?? '', s.url, s.domain, s.memo, s.excerpt, fragText?.get(s.id) ?? '']
-    .join('\n')
-    .toLowerCase();
-  return tokens.every((t) => hay.includes(t));
+export const normalizeSearch = (s: string) => s.normalize('NFKC').toLowerCase();
+
+export const searchTerms = (q: string) => normalizeSearch(q).split(/\s+/).filter(Boolean);
+
+export interface SearchHit {
+  field: 'memo' | 'tabBody' | 'aiPasteLabel' | 'titleLabel';
+  before: string;
+  match: string;
+  after: string;
+}
+
+/** 一覧用の抜粋。正規化した文字列上で前後を切り、保存した原文は変えない。 */
+export function searchHit(field: SearchHit['field'], text: string, tokens: string[]): SearchHit | undefined {
+  if (!text || !tokens.length) return;
+  const line = text.normalize('NFKC').replace(/\s+/g, ' ');
+  const lower = line.toLowerCase();
+  for (const token of tokens) {
+    const index = lower.indexOf(token);
+    if (index < 0) continue;
+    const end = index + token.length;
+    return {
+      field,
+      before: (index > 12 ? '…' : '') + line.slice(Math.max(0, index - 12), index),
+      match: line.slice(index, end),
+      after: line.slice(end, end + 54) + (end + 54 < line.length ? '…' : ''),
+    };
+  }
+}
+
+/** タイトル、元記事、メモ、分類、AI回答にまたがるAND検索。 */
+function matchesQuery(s: Scrap, tokens: string[], fragText?: Map<string, string>, topics?: Map<string, string>): boolean {
+  if (!tokens.length) return true;
+  const tags = s.categoryIds.map(id => topics?.get(id)).filter(Boolean);
+  const genres = s.genre ? [genreLabel(s.genre, 'ja'), genreLabel(s.genre, 'en')] : [];
+  const hay = normalizeSearch([s.title, s.originalTitle, s.url, s.domain, s.memo, s.excerpt, ...genres, ...tags,
+    fragText?.get(s.id)].join('\n'));
+  return tokens.every(token => hay.includes(token));
 }
 
 function compare(a: Scrap, b: Scrap, sort: SortKey): number {
@@ -84,7 +114,9 @@ export function filterScraps(
   all: Scrap[],
   p: ListParams,
   fragText?: Map<string, string>,
+  topics?: Map<string, string>,
 ): Scrap[] {
+  const tokens = searchTerms(p.q);
   const out = all.filter((s) => {
     if (!inView(s, p.view)) return false;
     if (p.domain && s.domain !== p.domain) return false;
@@ -98,7 +130,7 @@ export function filterScraps(
       return false;
     }
     if (p.genre === GENRE_NONE ? !!s.genre : p.genre && s.genre !== p.genre) return false;
-    return matchesQuery(s, p.q, fragText);
+    return matchesQuery(s, tokens, fragText, topics);
   });
 
   out.sort((a, b) => compare(a, b, p.sort));

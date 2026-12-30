@@ -263,7 +263,7 @@ await mg.locator('.m-detail .back').click();
 await mg.setViewportSize({ width: 1280, height: 800 });
 
 // 検索
-await mg.getByPlaceholder('タイトル・URL・メモ・本文を検索').fill('ローカルLLM');
+await mg.getByRole('searchbox', { name: /話題・種類/ }).fill('ローカルLLM');
 await mg.waitForTimeout(500);
 body = await mg.locator('.m-main').innerText();
 check('管理: 本文検索でAIスレのみ', body.includes('AIスレ') && !body.includes('テスト記事'));

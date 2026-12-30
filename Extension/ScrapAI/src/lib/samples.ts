@@ -15,7 +15,7 @@ const T = {
     deleteMemo: '使い終わったら、右上の「…」→「削除」を2回押すと消せます。',
     a: {
       title: 'ScrapAIで残す: 気になったページはボタン1つで保存',
-      body: 'ブラウザのツールバーのScrapAIのアイコンを押し、「このページをスクラップ」を押すと、タイトル・URL・本文がこのブラウザの中に保存されます。外部には送られません。\n\nページの一部だけ残したいときは、その部分を範囲選択してから保存します。同じページで何度か選んで保存すると、断片として追加されていきます。\n\n保存したものには、星・カテゴリ・メモを付けて、あとから検索や絞り込みで探せます。',
+      body: 'ブラウザのツールバーのScrapAIのアイコンを押し、「このページをスクラップ」を押すと、タイトル・URL・本文がこのブラウザの中に保存されます。外部には送られません。\n\nページの一部だけ残したいときは、その部分を範囲選択してから保存します。同じページで何度か選んで保存すると、断片として追加されていきます。\n\n保存したものには、星・話題・メモを付けて、あとから検索や絞り込みで探せます。',
       memo: '保存しただけの例です。星とメモを付けています。',
     },
     b: {
@@ -51,7 +51,7 @@ https://example.com/scrapai/sample-ai
     deleteMemo: 'When you are done, open “…” at the top right and click Delete twice to remove it.',
     a: {
       title: 'Keep it with ScrapAI: save any page with one click',
-      body: 'Click the ScrapAI icon in the toolbar and choose “Scrap this page”. The title, URL and text are saved inside this browser. Nothing is sent anywhere.\n\nTo keep only part of a page, select it before saving. Saving several selections from the same page adds them as fragments.\n\nAdd stars, categories and notes, then find things later with search and filters.',
+      body: 'Click the ScrapAI icon in the toolbar and choose “Scrap this page”. The title, URL and text are saved inside this browser. Nothing is sent anywhere.\n\nTo keep only part of a page, select it before saving. Saving several selections from the same page adds them as fragments.\n\nAdd stars, topics and notes, then find things later with search and filters.',
       memo: 'A plain saved page. It has stars and a note.',
     },
     b: {

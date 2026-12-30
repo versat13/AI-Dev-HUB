@@ -140,6 +140,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   }, [custom, lang, langs.bodyLang, isNote]);
 
   const [templateId, setTemplateId] = useState<string | null>(null);
+  const [includeMemo, setIncludeMemo] = useState(false);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [note, setNote] = useState('');
   const [raw, setRaw] = useState('');
@@ -177,7 +178,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const used = frags.filter((f) => !excluded.has(f.id));
   // 資料の項目名（本文・投稿者など）もプロンプトの言語にそろえる
   const vocab = useLive(loadVocab, []); // 分類で使い回させる既存の話題・種類
-  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined, vocab ?? undefined);
+  const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined, vocab ?? undefined, includeMemo);
 
   const target = services.find((x) => x.id === destination);
   const api = destination === 'gemini-api';
@@ -330,6 +331,10 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
             </details>
           )}
 
+          {(scrap.memo || sources?.some(s => s.scrap.memo)) && (
+            <label class="check"><input type="checkbox" checked={includeMemo}
+              onChange={e => setIncludeMemo(e.currentTarget.checked)} />{t('includeMemo')}</label>
+          )}
           <details class="ai-preview">
             <summary>{t('aiPreview', prompt.length)}</summary>
             <pre class="frag-text">{prompt}</pre>

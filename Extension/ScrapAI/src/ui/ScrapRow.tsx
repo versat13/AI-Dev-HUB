@@ -3,6 +3,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { genreLabel } from '@/lib/classify';
 import type { Category, Density, Scrap, Settings } from '@/lib/types';
 import { formatDateTime } from './format';
+import type { SearchHit } from '@/lib/query';
 import type { Job } from '@/lib/ai-run';
 import type { Thumb } from './hooks';
 import { Icon, SourceMark } from './icons';
@@ -12,6 +13,7 @@ export interface ScrapRowProps {
   scrap: Scrap;
   categories: Map<string, Category>;
   density: Density;
+  hit?: SearchHit;
   preview?: string; // カード（大）・原文表示で出す本文の冒頭
   aiRun?: { job?: Job; onRun: (id: string) => void }; // AIボタン（ポップアップ・サイドパネルのカード右側）
   thumb?: Thumb; // スナップショット（カードに小さく出す。文字を押しのけない大きさに収める）
@@ -20,7 +22,7 @@ export interface ScrapRowProps {
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: (id: string) => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, tab?: 'ai') => void;
 }
 
 export const MAX_CATS = 2;
@@ -46,14 +48,14 @@ function AiRunButton({ scrapId, job, onRun }: { scrapId: string; job?: Job; onRu
     return () => window.clearInterval(id);
   }, [job?.state, job?.at]);
   const stale = job?.state === 'running' && Date.now() - job.at > (job.long ? 120_000 : 30_000);
-  const state = stale ? 'failed' : job?.state === 'done' && Date.now() - job.at > 10_000 ? undefined : job?.state;
+  const state = stale ? 'failed' : job?.state;
   const running = state === 'running' || state === 'queued'; // queued: 一括AIの順番待ち
-  const label = state === 'queued' ? t('aiQueued') : running ? t('aiRunning') : state === 'done' ? t('aiRunDone') : state === 'failed' ? t('aiRunFailed') : t('aiRun');
+  const label = state === 'queued' ? t('aiQueued') : running ? t('aiRunning') : state === 'done' ? t('viewAnswer') : state === 'failed' ? t('aiRunFailed') : t('aiRun');
   return (
     <button
       class={`ai-run${state ? ` ${state}` : ''}`}
       disabled={running}
-      title={state === 'failed' ? `${t('aiRunFailedHelp')}${job?.reason ? ` (${job.reason})` : ''}` : t('aiRunHelp')}
+      title={state === 'done' ? t('viewAnswer') : state === 'failed' ? `${t('aiRunFailedHelp')}${job?.reason ? ` (${job.reason})` : ''}` : t('aiRunHelp')}
       onClick={() => onRun(scrapId)}
     >
       <span class="mark" aria-hidden="true">{state === 'done' ? '✓' : '✦'}</span> {label}
@@ -109,7 +111,11 @@ export function ScrapRow(p: ScrapRowProps) {
           )}
           {view.title}
         </span>
-        {view.excerpt && <span class={`row-excerpt${view.ai ? ' is-ai' : ''}`}>{view.excerpt}</span>}
+        {p.hit ? (
+          <span class="row-excerpt search-hit">
+            <span>{t(p.hit.field)}</span> {p.hit.before}<mark>{p.hit.match}</mark>{p.hit.after}
+          </span>
+        ) : view.excerpt && <span class={`row-excerpt${view.ai ? ' is-ai' : ''}`}>{view.excerpt}</span>}
         {p.thumb && <img class="row-thumb" src={p.thumb.url} width={p.thumb.width} height={p.thumb.height} alt="" loading="lazy" />}
         {/* 下段: 左に出典（幅をそろえる）と状態、右に星、右端にカテゴリ（幅をそろえる）。保存日時は詳細だけに出す */}
         <span class="row-meta">
@@ -158,7 +164,8 @@ export function ScrapRow(p: ScrapRowProps) {
         </button>
       )}
       {!showTranslate && canTranslate() && <span class="row-tr-slot" aria-hidden="true" />}
-      {p.aiRun && <AiRunButton scrapId={s.id} job={p.aiRun.job} onRun={p.aiRun.onRun} />}
+      {p.aiRun && <AiRunButton scrapId={s.id} job={p.aiRun.job?.state === 'done' && !hasAi ? undefined : p.aiRun.job}
+        onRun={p.aiRun.job?.state === 'done' && hasAi ? (id) => p.onOpen(id, 'ai') : p.aiRun.onRun} />}
     </li>
   );
 }
