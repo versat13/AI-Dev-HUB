@@ -213,6 +213,7 @@ export function DetailView(props: {
         )}
         <textarea
           class="title-input"
+          readOnly={!!scrap.book}
           rows={1}
           value={title}
           aria-label={t('titleLabel')}
@@ -234,7 +235,7 @@ export function DetailView(props: {
         )}
         <p class="detail-meta">
           {isNote ? (
-            <span class="src-link"><span class="note-chip">{t('noteBadge')}</span> {t('noteFrom', scrap.sourceIds?.length ?? 0)}</span>
+            <span class="src-link"><span class="note-chip">{t(scrap.book?'bExportPage':'noteBadge')}</span> {t('noteFrom', scrap.sourceIds?.length ?? 0)}</span>
           ) : (
             <>
               <SourceMark domain={scrap.domain} />
@@ -347,7 +348,9 @@ export function DetailView(props: {
 
       {tab === 'body' && isNote && (
         <div role="tabpanel">
-          <NoteBody scrap={scrap} answers={answers} onOpen={props.onOpenOther} onAsk={() => chooseTab('ai')} />
+          <a class="book-open" href={'manager.html#section=books&scrap='+encodeURIComponent(scrap.id)} target="_blank" rel="noopener">{t(scrap.book ? 'editBook' : 'convertBook')} ↗</a>
+          {scrap.book ? <pre class="frag-text note-text">{scrap.book.body}</pre> :
+          <NoteBody scrap={scrap} answers={answers} onOpen={props.onOpenOther} onAsk={() => chooseTab('ai')} />}
         </div>
       )}
 
@@ -395,7 +398,7 @@ export function DetailView(props: {
 
       {aiVisited && (
         <div role="tabpanel" hidden={tab !== 'ai'}>
-          <AiPanel scrap={scrap} frags={frags} />
+          {scrap.book ? <a class="book-open" href={'manager.html#section=books&scrap='+encodeURIComponent(scrap.id)} target="_blank" rel="noopener">{t('editBook')} ↗</a> : <AiPanel scrap={scrap} frags={frags} />}
         </div>
       )}
     </article>

@@ -69,6 +69,7 @@ export function rowText(
   face: Settings['listFace'] = 'ai',
   preview?: string,
 ): { title: string; excerpt: string; ai: boolean; aiTitle: boolean; translated: boolean } {
+  if (s.book) return { title: s.title, excerpt: s.excerpt, ai: false, aiTitle: false, translated: false };
   const tr = s.translation?.on && s.translation.lang === targetLang() ? s.translation : undefined;
   if ((face === 'ai' || s.kind === 'note') && s.aiExcerpt) { // ノートはAIの結果が中身なので、原文の表示でも同じ
     return { title: s.aiHeadline || s.title, excerpt: s.aiExcerpt, ai: true, aiTitle: !!s.aiHeadline, translated: false };
@@ -121,7 +122,7 @@ export function ScrapRow(p: ScrapRowProps) {
         <span class="row-meta">
           {s.kind === 'note' ? (
             <span class="meta-src" title={formatDateTime(s.createdAt)}>
-              <span class="note-chip">{t('noteBadge')}</span>
+              <span class="note-chip">{t(s.book?'bExportPage':'noteBadge')}</span>
               <span class="domain">{t('noteFrom', s.sourceIds?.length ?? 0)}</span>
             </span>
           ) : (
@@ -164,7 +165,7 @@ export function ScrapRow(p: ScrapRowProps) {
         </button>
       )}
       {!showTranslate && canTranslate() && <span class="row-tr-slot" aria-hidden="true" />}
-      {p.aiRun && <AiRunButton scrapId={s.id} job={p.aiRun.job?.state === 'done' && !hasAi ? undefined : p.aiRun.job}
+      {!s.book && p.aiRun && <AiRunButton scrapId={s.id} job={p.aiRun.job?.state === 'done' && !hasAi ? undefined : p.aiRun.job}
         onRun={p.aiRun.job?.state === 'done' && hasAi ? (id) => p.onOpen(id, 'ai') : p.aiRun.onRun} />}
     </li>
   );

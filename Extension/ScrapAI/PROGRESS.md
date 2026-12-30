@@ -1,3 +1,11 @@
+## v1.3.17　スクラップブック（2026-12-30）
+
+- 保存一覧の「ページにまとめる」、ホーム、振り返りから、1件でもAIなしでも作成。新規と既存ページを選択。期間・話題・未収録、下書き、本文検索に対応。ノートは元のデータを保ったままコピー。
+- 資料名・URL・本文の控えを追加時に固定。引用と参考資料は番号でつなぎ、資料の削除後も本文を保持。見出し・引用・箇条書き・チェック項目の簡易記法、Markdownコピー、閲覧時のHTML保存。控えの全文や未採用案をHTMLに含めない。
+- AIは要約・構成・比較・共通点・時系列・矛盾点・次の行動・追記の8種類。送信前に資料・送信先・文面・省略を確認。AI案を選択して追記でき、本文と題は手動で保つ。コピーと貼り付けも可能。
+- [Gemini Notebookの資料選択とノート](https://support.google.com/gemininotebook/answer/16262519?hl=en)、[Readwiseの処理範囲](https://docs.readwise.io/reader/guides/ghostreader/custom-prompts)、[Chromeのワーカーの寿命](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)を参照。処理状況は storage.session、回答・本文は IndexedDB。外部サービスの送信成功を画面だけで保証できないため自動の再クリックを廃止。
+- 型検査、単体212件、Chromium 7本254件。送信変更後にbridge 30件を再実行。Google Chrome 159で入力欄が遅れて消える模擬サイト、既存回答の除外、タブ終了と再試行、部分採用、手動追記、完成・検索・出典ジャンプ・HTML保存を確認。実AIと実キーは未検証。
+
 ## v1.3.16　Chromeで保存から再検索まで検証（2026-12-30）
 
 - 保存直後に「整理」と「AIに聞く」を追加。ポップアップやサイドパネルで個別依頼を完了したら「回答を見る」で該当記事のAIタブへ移動。

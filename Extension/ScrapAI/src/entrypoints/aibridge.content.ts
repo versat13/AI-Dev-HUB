@@ -52,10 +52,18 @@ export default defineContentScript({
     };
     document.documentElement.appendChild(host);
 
+    let baseline = findAnswer(document, cfg.prompt, cfg.sel?.answer);
+    let stopped = false;
+    let saving = false;
+    function freshAnswer() {
+      const answer = findAnswer(document, cfg!.prompt, cfg!.sel?.answer);
+      return answer === baseline ? null : answer;
+    }
     // 回答が出たら、ボタンを目立たせる
-    const obs = new MutationObserver(() => go.classList.toggle('ready', !!findAnswer(document, cfg.prompt, cfg.sel?.answer)));
+    const obs = new MutationObserver(() => go.classList.toggle('ready', !!freshAnswer()));
     obs.observe(document.body, { childList: true, subtree: true });
     const off = () => {
+      stopped = true;
       obs.disconnect();
       host.remove();
     };
@@ -63,8 +71,10 @@ export default defineContentScript({
     root.querySelector('.x')!.addEventListener('click', off);
 
     go.addEventListener('click', async () => {
-      const raw = findAnswer(document, cfg.prompt, cfg.sel?.answer);
+      if (saving) return;
+      const raw = freshAnswer();
       if (!raw) return say(cfg.labels.notFound);
+      saving = true;
       const res = (await browser.runtime.sendMessage({
         type: 'ai-answer',
         scrapId: cfg.scrapId,
@@ -73,6 +83,12 @@ export default defineContentScript({
         templateId: cfg.templateId,
         expected: cfg.expected,
       })) as { ok: boolean } | undefined;
+      saving = false;
+      if (res?.ok) {
+        stopped = true;
+        baseline = raw;
+        if (cfg.auto) await job('done');
+      }
       say(res?.ok ? cfg.labels.saved : cfg.labels.failed);
     });
 
@@ -80,13 +96,14 @@ export default defineContentScript({
     const job = (state: 'done' | 'failed', reason?: string) =>
       browser.runtime.sendMessage({ type: 'ai-job', scrapId: cfg.scrapId, state, reason }).catch(() => undefined);
     const fail = async (reason: string) => {
+      stopped = true;
       say(reason === 'not-sent' && cfg.labels.notSent ? cfg.labels.notSent : cfg.labels.failed);
       await job('failed', reason);
     };
     // 動いている間は定期的に知らせる（ここが止まったら、ボタンの表示が「処理中」のまま残らないように）
     if (cfg.auto) {
       const beat = setInterval(() => {
-        if (!host.isConnected) return clearInterval(beat);
+        if (stopped || !host.isConnected) return clearInterval(beat);
         void browser.runtime.sendMessage({ type: 'ai-job', scrapId: cfg.scrapId, state: 'running' }).catch(() => undefined);
       }, 8000);
     }
@@ -99,9 +116,12 @@ export default defineContentScript({
       let since = Date.now();
       const tick = async () => {
         const now = Date.now();
-        const cur = findAnswer(document, cfg.prompt, cfg.sel?.answer) ?? '';
+        if (stopped) return;
+        const cur = freshAnswer() ?? '';
         if (cur !== last) [last, since] = [cur, now];
-        if (cur && now - since >= AUTO_STABLE_MS) {
+        const generating = document.querySelector('button[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="生成を停止"]');
+        if (cur && !saving && !generating && now - since >= AUTO_STABLE_MS) {
+          saving = true;
           const res = (await browser.runtime.sendMessage({
             type: 'ai-answer',
             scrapId: cfg.scrapId,
@@ -111,6 +131,9 @@ export default defineContentScript({
             expected: cfg.expected,
             auto: true,
           })) as { ok: boolean } | undefined;
+          saving = false;
+          stopped = true;
+          if (res?.ok) baseline = cur;
           say(res?.ok ? cfg.labels.saved : cfg.labels.failed);
           if (!res?.ok) await job('failed', 'save');
           return;
@@ -124,6 +147,7 @@ export default defineContentScript({
     // ---- 入力欄にプロンプトを入れる（画面の準備ができるまで最大20秒待つ） ----
     let tries = 0;
     const fill = () => {
+      if (stopped) return;
       const el = findComposer(document, cfg.sel?.composer);
       if (!el) {
         if (++tries < 80) setTimeout(fill, 250);
@@ -133,31 +157,29 @@ export default defineContentScript({
       fillComposer(el, cfg.prompt);
       say(cfg.auto ? cfg.labels.auto : cfg.labels.filled);
       if (!cfg.autoSend && !cfg.auto) return;
-      // 送信: 3秒ごとに「送信ボタン（押せるとき）→ Enter」を試し、入力欄が空になったら送れたとみなす（最大15秒）。
-      // 裏のタブでは送信ボタンが効かないサービスがあるため、確認してから次へ進む
-      // 欄によって改行の入り方が違う（段落ごとに空行が入るなど）ので、空白をそろえて比べる
+      // 送信直前に全文を再照合。サイト側の応答が遅くても二度押ししない。
       const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
-      const probe = squash(cfg.prompt).slice(0, 20);
-      const sent = () => {
-        if (!el.isConnected) return true;
-        const text = el instanceof HTMLTextAreaElement ? el.value : el.innerText || '';
-        return !squash(text).includes(probe);
-      };
+      const value = () => squash(el instanceof HTMLTextAreaElement ? el.value : el.innerText || '');
       const pressEnter = () => {
         for (const type of ['keydown', 'keypress', 'keyup']) {
           el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
         }
       };
-      let n = 0;
+      let pressed = false;
+      let checks = 0;
       const send = () => {
-        if (n > 0 && sent()) return void (cfg.auto && watch());
-        if (n >= 30) return void (cfg.auto && fail('not-sent'));
-        if (n % 6 === 0) {
-          const b = findSend(el, cfg.sel?.send);
-          if (b && !b.disabled) b.click();
-          else pressEnter();
+        if (stopped) return;
+        if (pressed && (!el.isConnected || !value() || freshAnswer())) return void (cfg.auto && watch());
+        if (++checks > 30) return void (cfg.auto && fail('not-sent'));
+        if (!pressed && el.isConnected && value() === squash(cfg.prompt)) {
+          const button = findSend(el, cfg.sel?.send);
+          if (button ? !button.disabled && button.getAttribute('aria-disabled') !== 'true' : checks >= 3) {
+            baseline = findAnswer(document, cfg.prompt, cfg.sel?.answer);
+            pressed = true;
+            if (button) button.click();
+            else pressEnter();
+          }
         }
-        n++;
         setTimeout(send, 500);
       };
       setTimeout(send, 300);

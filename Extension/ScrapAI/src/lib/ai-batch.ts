@@ -43,7 +43,7 @@ export const batchActive = (b: Batch | null): b is Batch => !!b && b.finishedAt 
 
 /** 実行する項目。skipExisting なら、同じプロンプトで読み取れた回答がある項目を除く（順番は ids のまま） */
 export async function pickTargets(ids: string[], templateId: string, skipExisting: boolean): Promise<{ targets: string[]; skipped: number }> {
-  const exists = new Set((await db.scraps.bulkGet(ids)).filter((s) => !!s).map((s) => s!.id));
+  const exists = new Set((await db.scraps.bulkGet(ids)).filter((s) => !!s && !s.book).map((s) => s!.id));
   const list = [...new Set(ids)].filter((id) => exists.has(id));
   if (!skipExisting) return { targets: list, skipped: 0 };
   const answered = new Set(

@@ -277,6 +277,10 @@ async function endJob(scrapId: string, state: 'done' | 'failed', reason?: string
 async function handleAiAnswer(msg: AiAnswerMessage, tabId?: number): Promise<{ ok: boolean }> {
   try {
     if (!msg.raw?.trim() || !(await db.scraps.get(msg.scrapId))) return { ok: false };
+    if (msg.auto && tabId != null) {
+      const current = (await getJobs())[msg.scrapId];
+      if (current?.tabId != null && current.tabId !== tabId) return { ok: false };
+    }
     const settings = await getSettings();
     await addAiAnswer({
       scrapId: msg.scrapId,
@@ -307,6 +311,12 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
   };
   try {
     const serviceId = msg.serviceId ?? settings.aiButtonService;
+    const target = await db.scraps.get(msg.scrapId);
+    if (target?.book) {
+      const current = (await getJobs())[msg.scrapId];
+      if (current?.state === 'running' && Date.now() - current.at < (current.long ? 120000 : 35000)) return { ok: false };
+      if (!msg.reviewedPrompt || (serviceId !== GEMINI_API && !getServices(settings.aiServices).some(s => s.id === serviceId))) return fail('no-service');
+    }
     const built = await promptFor(msg.scrapId, settings, msg.templateId ?? settings.aiButtonTemplateId, {
       reviewedPrompt: msg.reviewedPrompt, includeMemo: msg.includeMemo,
     });
@@ -362,7 +372,7 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
       },
     });
     if (!opened.ok) return await fail('open');
-    await setJob(msg.scrapId, { state: 'running', tabId: opened.tabId });
+    await setJob(msg.scrapId, { state: 'running', tabId: opened.tabId }, 'heartbeat');
     return { ok: true };
   } catch (e) {
     return await fail(e instanceof Error ? e.message : 'error');
@@ -382,6 +392,7 @@ async function handleAiNote(msg: AiNoteMessage): Promise<{ ok: boolean; noteId?:
 async function handleAiJob(msg: AiJobMessage, tabId?: number): Promise<void> {
   if (msg.state === 'running') return setJob(msg.scrapId, { state: 'running', tabId }, 'heartbeat');
   const prev = (await getJobs())[msg.scrapId];
+  if (tabId != null && prev?.tabId != null && prev.tabId !== tabId) return;
   // 一括AIの途中の失敗はタブを手前に出さない（次の項目へ進む。タブは残すので、あとで手動で取り込める）
   const b = await getBatch();
   const inBatch = batchActive(b) && b.current === msg.scrapId;
@@ -496,13 +507,12 @@ export default defineBackground(() => {
         .catch(() => undefined);
     }
   });
-  // 一括AIで実行中のタブを閉じられたら、その項目は失敗として次へ進む
+  // 閉じたタブの回答待ちを解除。一括AIの場合は次へ進む
   browser.tabs.onRemoved.addListener((tabId) => {
     void (async () => {
-      const b = await getBatch();
-      if (!batchActive(b) || !b.current) return;
-      const job = (await getJobs())[b.current];
-      if (job?.state === 'running' && job.tabId === tabId) await endJob(b.current, 'failed', 'closed', tabId);
+      for (const [id, job] of Object.entries(await getJobs())) {
+        if (job.state === 'running' && job.tabId === tabId) await endJob(id, 'failed', 'closed', tabId);
+      }
     })();
   });
   browser.permissions.onAdded.addListener(() => void setupContextMenu().catch(() => undefined));

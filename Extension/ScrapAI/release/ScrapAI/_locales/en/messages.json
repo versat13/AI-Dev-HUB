@@ -1591,5 +1591,293 @@
   },
   "noteFromTopic": {
     "message": "Make a note from this topic"
+  },
+  "bookHome": {
+    "message": "Home"
+  },
+  "books": {
+    "message": "Scrapbooks"
+  },
+  "review": {
+    "message": "Review"
+  },
+  "topicBook": {
+    "message": "Make a page from this topic"
+  },
+  "toBook": {
+    "message": "Add to page"
+  },
+  "editBook": {
+    "message": "Open page and AI tools"
+  },
+  "convertBook": {
+    "message": "Copy to page"
+  },
+  "bNewTitle": {
+    "message": "Review for {0}"
+  },
+  "bSaveError": {
+    "message": "Save failed. Copy your text before reloading."
+  },
+  "bComplete": {
+    "message": "Finished"
+  },
+  "bDraft": {
+    "message": "Draft"
+  },
+  "bBlank": {
+    "message": "No text yet"
+  },
+  "bSources": {
+    "message": "{0} sources"
+  },
+  "bAppend": {
+    "message": "Add here"
+  },
+  "bNew": {
+    "message": "New page"
+  },
+  "bWeekCount": {
+    "message": "{0} uncollected sources this week"
+  },
+  "bWeekHelp": {
+    "message": "Choose a time and topic to collect sources on one page."
+  },
+  "bResume": {
+    "message": "Continue writing"
+  },
+  "bNoDraft": {
+    "message": "No drafts"
+  },
+  "bRecent": {
+    "message": "Recently saved"
+  },
+  "bPeriod": {
+    "message": "Period"
+  },
+  "period_week": {
+    "message": "This week"
+  },
+  "period_previous": {
+    "message": "Last week"
+  },
+  "period_month": {
+    "message": "This month"
+  },
+  "period_last": {
+    "message": "Since last finish"
+  },
+  "period_all": {
+    "message": "All time"
+  },
+  "period_custom": {
+    "message": "Custom"
+  },
+  "bStart": {
+    "message": "From"
+  },
+  "bEnd": {
+    "message": "To"
+  },
+  "bTopics": {
+    "message": "All topics"
+  },
+  "bUnused": {
+    "message": "Uncollected only"
+  },
+  "bSelect": {
+    "message": "Select all {0} shown"
+  },
+  "bNoMatch": {
+    "message": "Nothing matches. Try another filter."
+  },
+  "bDest": {
+    "message": "Create a page or choose one below for {0} sources."
+  },
+  "bSearch": {
+    "message": "Search title, text or sources"
+  },
+  "bDraftOnly": {
+    "message": "Drafts only"
+  },
+  "bStartHelp": {
+    "message": "Start a new page or choose sources in Review."
+  },
+  "bOld": {
+    "message": "Copy from an older note"
+  },
+  "bConflict": {
+    "message": "Changed elsewhere. Copy your text and reload."
+  },
+  "bAdded": {
+    "message": "Added {0} new sources"
+  },
+  "bSaving": {
+    "message": "Saving…"
+  },
+  "bSaved": {
+    "message": "Saved locally"
+  },
+  "bPreview": {
+    "message": "Preview"
+  },
+  "bEdit": {
+    "message": "Edit"
+  },
+  "bFinish": {
+    "message": "Finish"
+  },
+  "bMissing": {
+    "message": "Missing references　{0}"
+  },
+  "bTitle": {
+    "message": "Page title"
+  },
+  "bHeading": {
+    "message": "Heading"
+  },
+  "bList": {
+    "message": "List"
+  },
+  "bTask": {
+    "message": "Task"
+  },
+  "bQuote": {
+    "message": "Quote"
+  },
+  "bWrite": {
+    "message": "Write your thoughts, quote sources or append AI suggestions."
+  },
+  "bBody": {
+    "message": "Page text"
+  },
+  "bToDraft": {
+    "message": "Move to drafts"
+  },
+  "bAI": {
+    "message": "Summarize with AI"
+  },
+  "bAdd": {
+    "message": "Add sources"
+  },
+  "bFind": {
+    "message": "Find title or site"
+  },
+  "bSnapshot": {
+    "message": "Up to 20,000 characters per source remain even after deleting the original."
+  },
+  "bExcerpt": {
+    "message": "Quote selection or opening"
+  },
+  "bUp": {
+    "message": "Move up"
+  },
+  "bDown": {
+    "message": "Move down"
+  },
+  "bRemoveAsk": {
+    "message": "Remove this source? Quotes in the text will stay."
+  },
+  "bRemove": {
+    "message": "Remove"
+  },
+  "bDigest": {
+    "message": "Write a digest"
+  },
+  "bOutline": {
+    "message": "Propose an outline"
+  },
+  "bCompare": {
+    "message": "Compare differences"
+  },
+  "bCommon": {
+    "message": "Find common points"
+  },
+  "bTimeline": {
+    "message": "Build a timeline"
+  },
+  "bDisagree": {
+    "message": "Identify contradictions"
+  },
+  "bAction": {
+    "message": "List next steps"
+  },
+  "bExtend": {
+    "message": "Draft an additional paragraph"
+  },
+  "bPrivacy": {
+    "message": "Only selected source titles and text are sent. Page text and personal notes stay here."
+  },
+  "bNeed": {
+    "message": "Select a source containing text."
+  },
+  "bGoal": {
+    "message": "Task"
+  },
+  "bService": {
+    "message": "Choose service"
+  },
+  "bPartial": {
+    "message": "{0} sources shortened. Review before sending."
+  },
+  "bReview": {
+    "message": "Review prompt ({0})"
+  },
+  "bCopy": {
+    "message": "Copy prompt"
+  },
+  "bSend": {
+    "message": "Send to {0}"
+  },
+  "bWaiting": {
+    "message": "Waiting for reply. You can keep editing."
+  },
+  "bConnection": {
+    "message": "No confirmed reply."
+  },
+  "bRetry": {
+    "message": "Check the service before resending. You can paste a reply below."
+  },
+  "bManual": {
+    "message": "Paste a reply manually"
+  },
+  "bPaste": {
+    "message": "Text to append"
+  },
+  "bUse": {
+    "message": "Append to page"
+  },
+  "bProposal": {
+    "message": "AI suggestion"
+  },
+  "bLatest": {
+    "message": "Latest"
+  },
+  "bVerify": {
+    "message": "Missing or unknown citations. Check against the sources."
+  },
+  "bAppended": {
+    "message": "Appended to page"
+  },
+  "bPart": {
+    "message": "Select part to append it, or leave unselected to append all."
+  },
+  "bExport": {
+    "message": "Save HTML"
+  },
+  "bReferences": {
+    "message": "References"
+  },
+  "bPreparing": {
+    "message": "Preparing connection…"
+  },
+  "bRecover": {
+    "message": "View AI suggestions"
+  },
+  "bSelection": {
+    "message": "Append selection"
+  },
+  "bExportPage": {
+    "message": "Page"
   }
 }

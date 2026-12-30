@@ -21,6 +21,7 @@ export async function loadList(p: ListParams): Promise<ListData> {
     const answers = new Map<string, string>();
     await db.fragments.each((f) => add(f.scrapId, f.text));
     await db.aiAnswers.each((a) => answers.set(a.scrapId, (answers.get(a.scrapId) ?? '') + '\n' + a.raw));
+    for (const s of all) if (s.book) add(s.id, [s.book.body, ...s.book.refs.map(r => r.title)].join("\n"));
     const bodies = new Map(fragText);
     answers.forEach((text, id) => add(id, text));
     const items = filterScraps(all, p, fragText, topics);

@@ -5,6 +5,7 @@ export type ExtractStatus = 'ok' | 'partial' | 'failed';
 export interface Scrap {
   id: string;
   kind?: 'note'; // ノート: 複数の項目をまとめてAIに渡した結果（url は空、資料は sourceIds の項目）
+  book?: import('./book').Book;
   sourceIds?: string[]; // ノートの元の項目
   genre?: string; // 種類（classify.ts の GenreKey、またはAIが作った名前）
   genreBy?: 'ai' | 'user'; // 種類を決めたのは誰か（手で決めたものはAIが書き換えない）

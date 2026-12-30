@@ -53,7 +53,8 @@ export function scrapMarkdown(
   if (opts.url && scrap.url) out.push(`${l.source}: [${scrap.siteName || scrap.domain || scrap.url}](${scrap.url})`);
   if (opts.memo && scrap.memo.trim()) out.push(scrap.memo.trim().split('\n').map((x) => `> ${x}`).join('\n'));
 
-  if (opts.ai !== 'none') {
+  if (scrap.book) out.push(scrap.book.body);
+  if (!scrap.book && opts.ai !== 'none') {
     const ok = item.answers.filter((a) => a.parseStatus !== 'failed').sort((a, b) => b.createdAt - a.createdAt);
     // ノートは最新の回答が中身。それ以外は要点のある最新の回答
     const main = scrap.kind === 'note' ? ok[0] : primaryAnswer(ok);
@@ -70,7 +71,7 @@ export function scrapMarkdown(
 
   if (item.sources?.length) {
     out.push(`## ${l.sources}`);
-    out.push(item.sources.map((x, i) => `${i + 1}. ${x.url ? `[${x.title}](${x.url})` : x.title}`).join('\n'));
+    out.push(item.sources.map((x, i) => `${scrap.book?.refs[i]?.num ?? i + 1}. ${x.url ? `[${x.title}](${x.url})` : x.title}`).join('\n'));
   }
 
   if (opts.body && item.frags.length) {
@@ -171,7 +172,7 @@ export async function loadMdItems(ids: string[]): Promise<MdItem[]> {
     if (!scrap) continue;
     const frags = (await db.fragments.where('scrapId').equals(id).toArray()).sort((a, b) => a.order - b.order);
     const answers = await db.aiAnswers.where('scrapId').equals(id).toArray();
-    const sources = scrap.kind === 'note'
+    const sources = scrap.book ? scrap.book.refs : scrap.kind === 'note'
       ? (await db.scraps.bulkGet(scrap.sourceIds ?? [])).filter((x): x is Scrap => !!x).map((x) => ({ id: x.id, title: x.title, url: x.url }))
       : undefined;
     out.push({ scrap, frags, answers, categories: scrap.categoryIds.map((c) => cats.get(c)).filter((x): x is string => !!x), sources });

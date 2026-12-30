@@ -30,10 +30,12 @@ import { SiteSettings } from '@/ui/SiteSettings';
 import { SyncSettings, useAutoSync } from '@/ui/SyncSettings';
 import { TemplateSettings } from '@/ui/TemplateSettings';
 
-type Section = 'library' | 'categories' | 'sites' | 'templates' | 'ai' | 'sync' | 'settings';
-const SECTIONS: Section[] = ['library', 'categories', 'sites', 'templates', 'ai', 'sync', 'settings'];
+import { Desk, type DeskMode } from '@/ui/Desk';
+type Section = DeskMode | 'library' | 'categories' | 'sites' | 'templates' | 'ai' | 'sync' | 'settings';
+const SECTIONS: Section[] = ['home', 'books', 'review', 'library', 'categories', 'sites', 'templates', 'ai', 'sync', 'settings'];
 
 const NAV_LABEL: Record<Section, string> = {
+  home: 'bookHome', books: 'books', review: 'review',
   library: 'navLibrary',
   categories: 'navCategories',
   sites: 'navSites',
@@ -58,6 +60,15 @@ export function App({ initial }: { initial: Settings }) {
   useAutoSync();
   const [section, setSection] = useState<Section>(sectionFromHash() ?? 'library');
   const [activeId, setActiveId] = useState<string | null>(scrapIdFromHash());
+  const [bookId, setBookId] = useState(sectionFromHash() === 'books' ? scrapIdFromHash() : null);
+  const [incoming, setIncoming] = useState<string[]>([]);
+  function navigate(next: Section, id: string | null = null, ids: string[] = []) {
+    setBookId(id);
+    setIncoming(ids);
+    setSection(next);
+    history.replaceState(null, '', '#section=' + next + (id ? '&scrap=' + encodeURIComponent(id) : ''));
+    document.querySelector('.m-main')?.scrollTo(0,0);
+  }
   const [params, setParams] = useState<ListParams>({ ...DEFAULT_PARAMS, pinnedFirst: initial.pinnedFirst });
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const categories = useCategories();
@@ -95,12 +106,12 @@ export function App({ initial }: { initial: Settings }) {
   useEffect(() => {
     const onHash = () => {
       const id = scrapIdFromHash();
-      if (id) {
+      const sec = sectionFromHash();
+      if (sec) navigate(sec, id);
+      else if (id) {
         setActiveId(id);
         setSection('library');
       }
-      const sec = sectionFromHash();
-      if (sec) setSection(sec);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -123,18 +134,21 @@ export function App({ initial }: { initial: Settings }) {
     });
 
   const showDetail = section === 'library' && activeId != null;
-  const layout = section === 'library' ? (showDetail ? 'manager' : 'manager no-detail') : 'manager single';
+  const desk = section === 'home' || section === 'books' || section === 'review';
+  const layout = desk ? 'manager no-detail workspace' : section === 'library' ? (showDetail ? 'manager' : 'manager no-detail') : 'manager single';
 
   return (
     <div class={layout}>
       <aside class="m-side">
         <h1 class="brand"><img src="/icon/32.png" width="20" height="20" alt="" />ScrapAI</h1>
         <nav class="m-nav" aria-label="ScrapAI">
+          {(['home','books','review'] as const).map(key =>
+            <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => navigate(key)}>{t(NAV_LABEL[key])}</button>)}
           <button
             aria-current={section === 'library' && params.view !== 'archived' && params.category !== 'none' ? 'page' : undefined}
             onClick={() => {
               setActiveId(null);
-              setSection('library');
+              navigate('library');
               changeParams({ ...params, view: 'active', category: 'any', genre: '' });
             }}
           >
@@ -145,7 +159,7 @@ export function App({ initial }: { initial: Settings }) {
             aria-current={section === 'library' && params.category === 'none' && params.view === 'active' ? 'page' : undefined}
             onClick={() => {
               setActiveId(null);
-              setSection('library');
+              navigate('library');
               changeParams({ ...DEFAULT_PARAMS, category: 'none', pinnedFirst: params.pinnedFirst, sort: params.sort });
             }}
           >
@@ -155,7 +169,7 @@ export function App({ initial }: { initial: Settings }) {
             aria-current={section === 'library' && params.view === 'archived' ? 'page' : undefined}
             onClick={() => {
               setActiveId(null);
-              setSection('library');
+              navigate('library');
               changeParams({ ...params, view: 'archived', category: 'any' });
             }}
           >
@@ -177,7 +191,7 @@ export function App({ initial }: { initial: Settings }) {
               keep: g === GENRE_NONE, // 種類なし（これから分類するもの）は「ほか」に入れない
               onClick: () => {
                 setActiveId(null);
-                setSection('library');
+                navigate('library');
                 changeParams({ ...params, genre: params.genre === g ? '' : g });
               },
             }))}
@@ -199,7 +213,7 @@ export function App({ initial }: { initial: Settings }) {
                 current: section === 'library' && params.category === c.id,
                 onClick: () => {
                   setActiveId(null);
-                  setSection('library');
+                  navigate('library');
                   changeParams({ ...params, category: params.category === c.id ? 'any' : c.id });
                 },
               }))}
@@ -207,8 +221,8 @@ export function App({ initial }: { initial: Settings }) {
         )}
 
         <nav class="m-nav m-tools" aria-label={t('navSettings')}>
-          {SECTIONS.filter((s) => s !== 'library').map((s) => (
-            <button key={s} aria-current={section === s ? 'page' : undefined} onClick={() => setSection(s)}>
+          {SECTIONS.slice(4).map((s) => (
+            <button key={s} aria-current={section === s ? 'page' : undefined} onClick={() => navigate(s)}>
               {t(NAV_LABEL[s])}
             </button>
           ))}
@@ -216,6 +230,8 @@ export function App({ initial }: { initial: Settings }) {
       </aside>
 
       <main class="m-main">
+        {desk && <Desk mode={section} id={bookId} incoming={incoming} settings={settings}
+          categories={categories} go={navigate} open={id => { navigate('library'); setActiveId(id); }} />}
         {section === 'library' && (
           <Library
             settings={settings}
@@ -236,7 +252,7 @@ export function App({ initial }: { initial: Settings }) {
               }
               return next;
             })}
-            selectAll={(ids) => setSelection(new Set(ids))}
+            toBook={ids => navigate('books', null, ids)}
             onPageSize={(pageSize) => updateSettings({ pageSize })}
             onDensity={(listStyle) => updateSettings({ listStyle })}
             onColumns={(cardColumns) => updateSettings({ cardColumns })}
@@ -279,7 +295,7 @@ function Library(props: {
   toggleSelect: (id: string) => void;
   clearSelection: () => void;
   selectPage: (ids: string[], checked: boolean) => void;
-  selectAll: (ids: string[]) => void;
+  toBook: (ids: string[]) => void;
   onPageSize: (n: number) => void;
   onDensity: (d: Settings['listStyle']) => void;
   onColumns: (n: number) => void;
@@ -289,7 +305,6 @@ function Library(props: {
   const { selection, params } = props;
   const [viewOpen, setViewOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [noteAsk, setNoteAsk] = useState(0); // 「この話題でノートを作る」を押した回数（操作バーのAIメニューを開く合図）
   const [page, setPage] = useState(1);
   const paged = pageSlice(props.data?.items ?? [], page, props.settings.pageSize);
   // 検索・絞り込み・並び替えを変えたら1ページ目に戻す
@@ -376,16 +391,15 @@ function Library(props: {
       )}
       <div class="list-head">
         <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view']} />
-        {/* 話題（カテゴリ）で絞っているとき: 表示中をすべて選んで、まとめてノートを作るメニューを開く */}
-        {params.category !== 'any' && params.category !== 'none' && (props.data?.items.length ?? 0) >= 2 && (
+        {/* 話題（カテゴリ）で絞っているとき: 表示中の資料からページを作る */}
+        {params.category !== 'any' && params.category !== 'none' && props.data?.items.some(s=>!s.kind) && (
           <button
             class="link topic-note"
             onClick={() => {
-              props.selectAll((props.data?.items ?? []).map((s) => s.id));
-              setNoteAsk((n) => n + 1);
+              props.toBook((props.data?.items ?? []).filter(s=>!s.kind).map(s=>s.id));
             }}
           >
-            {t('noteFromTopic')}
+            {t('topicBook')}
           </button>
         )}
       </div>
@@ -401,7 +415,7 @@ function Library(props: {
         onClear={props.clearSelection}
         onActiveGone={() => props.setActiveId(null)}
         onOpen={(id) => props.setActiveId(id)}
-        noteRequest={noteAsk}
+        toBook={props.toBook}
       />
       <BatchStatus />
 

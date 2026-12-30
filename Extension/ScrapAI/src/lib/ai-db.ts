@@ -53,6 +53,7 @@ export async function addAiAnswer(input: {
     await db.aiAnswers.add(answer);
     await refreshCount(input.scrapId, now);
   });
+  if ((await db.scraps.get(input.scrapId))?.book) return answer; // 採用前の案でページを更新しない
   // 分類（種類と話題）があれば項目に付ける。失敗しても回答の保存は取り消さない
   if (answer.parseStatus !== 'failed') await applyClassify(input.scrapId, answer, now).catch(() => undefined);
   // ノートは仮のタイトルなので、回答の見出しを必ずタイトルにする（設定・レシピの形にかかわらず）

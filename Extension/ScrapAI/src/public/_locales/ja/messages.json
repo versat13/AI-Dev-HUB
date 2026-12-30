@@ -1591,5 +1591,293 @@
   },
   "noteFromTopic": {
     "message": "この話題でノートを作る"
+  },
+  "bookHome": {
+    "message": "ホーム"
+  },
+  "books": {
+    "message": "スクラップブック"
+  },
+  "review": {
+    "message": "振り返り"
+  },
+  "topicBook": {
+    "message": "この話題でページを作る"
+  },
+  "toBook": {
+    "message": "ページにまとめる"
+  },
+  "editBook": {
+    "message": "ページを開く・AIでまとめる"
+  },
+  "convertBook": {
+    "message": "ページにコピー"
+  },
+  "bNewTitle": {
+    "message": "{0} のまとめ"
+  },
+  "bSaveError": {
+    "message": "保存できませんでした。本文をコピーしてから再読み込みしてください。"
+  },
+  "bComplete": {
+    "message": "完成"
+  },
+  "bDraft": {
+    "message": "下書き"
+  },
+  "bBlank": {
+    "message": "本文はまだありません"
+  },
+  "bSources": {
+    "message": "資料 {0}件"
+  },
+  "bAppend": {
+    "message": "ここに追加"
+  },
+  "bNew": {
+    "message": "新しいページ"
+  },
+  "bWeekCount": {
+    "message": "今週、まだまとめていない資料は {0} 件"
+  },
+  "bWeekHelp": {
+    "message": "期間や話題を選んで、気になる資料を一枚に。"
+  },
+  "bResume": {
+    "message": "書きかけのページ"
+  },
+  "bNoDraft": {
+    "message": "下書きはありません"
+  },
+  "bRecent": {
+    "message": "最近の保存"
+  },
+  "bPeriod": {
+    "message": "期間"
+  },
+  "period_week": {
+    "message": "今週"
+  },
+  "period_previous": {
+    "message": "先週"
+  },
+  "period_month": {
+    "message": "今月"
+  },
+  "period_last": {
+    "message": "前回の完成以降"
+  },
+  "period_all": {
+    "message": "すべての期間"
+  },
+  "period_custom": {
+    "message": "期間を指定"
+  },
+  "bStart": {
+    "message": "開始日"
+  },
+  "bEnd": {
+    "message": "終了日"
+  },
+  "bTopics": {
+    "message": "すべての話題"
+  },
+  "bUnused": {
+    "message": "未収録のみ"
+  },
+  "bSelect": {
+    "message": "表示中の {0} 件を選択"
+  },
+  "bNoMatch": {
+    "message": "該当する項目がありません。条件を変えてみてください。"
+  },
+  "bDest": {
+    "message": "資料 {0} 件を新しいページにまとめるか、追加先を選んでください。"
+  },
+  "bSearch": {
+    "message": "タイトル・本文・資料名で検索"
+  },
+  "bDraftOnly": {
+    "message": "下書きのみ"
+  },
+  "bStartHelp": {
+    "message": "新しいページで書き始めるか、振り返りから資料を選べます。"
+  },
+  "bOld": {
+    "message": "以前のノートから作成"
+  },
+  "bConflict": {
+    "message": "別の画面で変更されました。本文をコピーし、再読み込みしてください。"
+  },
+  "bAdded": {
+    "message": "資料を {0} 件追加しました（重複を除く）"
+  },
+  "bSaving": {
+    "message": "保存中…"
+  },
+  "bSaved": {
+    "message": "端末に保存済み"
+  },
+  "bPreview": {
+    "message": "プレビュー"
+  },
+  "bEdit": {
+    "message": "編集"
+  },
+  "bFinish": {
+    "message": "完成にする"
+  },
+  "bMissing": {
+    "message": "参照先のない番号があります　{0}"
+  },
+  "bTitle": {
+    "message": "ページのタイトル"
+  },
+  "bHeading": {
+    "message": "見出し"
+  },
+  "bList": {
+    "message": "箇条書き"
+  },
+  "bTask": {
+    "message": "チェック項目"
+  },
+  "bQuote": {
+    "message": "引用"
+  },
+  "bWrite": {
+    "message": "気づいたことを書き留めましょう。資料から引用したり、AI案を追記できます。"
+  },
+  "bBody": {
+    "message": "ページ本文"
+  },
+  "bToDraft": {
+    "message": "下書きに戻す"
+  },
+  "bAI": {
+    "message": "AIでまとめる"
+  },
+  "bAdd": {
+    "message": "資料を追加"
+  },
+  "bFind": {
+    "message": "タイトル・サイトで検索"
+  },
+  "bSnapshot": {
+    "message": "追加時の本文を最大2万字ずつ保存。元資料を消しても控えは残ります。"
+  },
+  "bExcerpt": {
+    "message": "選択部分を引用（未選択なら冒頭）"
+  },
+  "bUp": {
+    "message": "上へ"
+  },
+  "bDown": {
+    "message": "下へ"
+  },
+  "bRemoveAsk": {
+    "message": "このページから資料を外しますか？ 本文の引用は残ります。"
+  },
+  "bRemove": {
+    "message": "外す"
+  },
+  "bDigest": {
+    "message": "資料を要約して記事にする"
+  },
+  "bOutline": {
+    "message": "見出しと構成を提案する"
+  },
+  "bCompare": {
+    "message": "違いを項目別に比較する"
+  },
+  "bCommon": {
+    "message": "共通点を整理する"
+  },
+  "bTimeline": {
+    "message": "時系列で整理する"
+  },
+  "bDisagree": {
+    "message": "矛盾点と要確認事項を探す"
+  },
+  "bAction": {
+    "message": "次に試すことを箇条書きにする"
+  },
+  "bExtend": {
+    "message": "追記用の短い段落を作る"
+  },
+  "bPrivacy": {
+    "message": "選んだ資料のタイトルと本文を送ります。ページ本文・個人メモは含みません。"
+  },
+  "bNeed": {
+    "message": "本文のある資料を選んでください。"
+  },
+  "bGoal": {
+    "message": "まとめ方"
+  },
+  "bService": {
+    "message": "送信先を選択"
+  },
+  "bPartial": {
+    "message": "{0} 件は本文の一部のみ。送信前に範囲を確認してください。"
+  },
+  "bReview": {
+    "message": "送信内容を確認（{0}件）"
+  },
+  "bCopy": {
+    "message": "依頼文をコピー"
+  },
+  "bSend": {
+    "message": "{0} に送信"
+  },
+  "bWaiting": {
+    "message": "回答待ちです。ページの編集を続けられます。"
+  },
+  "bConnection": {
+    "message": "回答を確認できませんでした。"
+  },
+  "bRetry": {
+    "message": "送信済みの場合があります。AI側を確認し、回答を貼り付けるか、内容を確認して再送してください。"
+  },
+  "bManual": {
+    "message": "手動で回答を貼り付ける"
+  },
+  "bPaste": {
+    "message": "追記する文章"
+  },
+  "bUse": {
+    "message": "本文に追記"
+  },
+  "bProposal": {
+    "message": "AI案"
+  },
+  "bLatest": {
+    "message": "最新"
+  },
+  "bVerify": {
+    "message": "出典番号がないか、参照先がありません。資料と照合してください。"
+  },
+  "bAppended": {
+    "message": "本文の末尾に追記しました"
+  },
+  "bPart": {
+    "message": "範囲を選ぶとその部分だけ、未選択なら全文を追記します。"
+  },
+  "bExport": {
+    "message": "HTMLで保存"
+  },
+  "bReferences": {
+    "message": "参考資料"
+  },
+  "bPreparing": {
+    "message": "接続を準備中です…"
+  },
+  "bRecover": {
+    "message": "AI案を見る"
+  },
+  "bSelection": {
+    "message": "選択部分を追記"
+  },
+  "bExportPage": {
+    "message": "ページ"
   }
 }

@@ -69,6 +69,7 @@ export function BulkBar(props: {
   onClear: () => void;
   onActiveGone: () => void;
   onOpen?: (id: string) => void; // 作ったノートを詳細で開く
+  toBook: (ids: string[]) => void;
   noteRequest?: number; // 増えたら、AIメニューを「まとめてノート」で開く
 }) {
   const { selection } = props;
@@ -127,7 +128,8 @@ export function BulkBar(props: {
       <strong class="bulk-count" aria-live="polite">{none ? '' : t('selected', ids.length)}</strong>
       <span class="bulk-sep" aria-hidden="true" />
 
-      <Popover icon="tag" label={t('bulkCategory')} disabled={none}>
+      {sel.some(s=>!s.kind) && <button class="primary to-book" onClick={()=>props.toBook(sel.filter(s=>!s.kind).map(s=>s.id))}>{t('toBook')}</button>}
+      <Popover icon="tag"  label={t('bulkCategory')} disabled={none}>
         {() =>
           props.categories.length === 0 ? (
             <p class="pop-empty">{t('categoryNone')}</p>
@@ -179,8 +181,8 @@ export function BulkBar(props: {
         </button>
       )}
 
-      <Popover icon="spark" label={t('bulkAi')} disabled={none} openSignal={props.noteRequest}>
-        {(close, bySignal) => <BulkAiMenu ids={ids} close={close} onNote={setNote} onOpen={props.onOpen} initialMode={bySignal ? 'note' : 'each'} key={bySignal ? `n${props.noteRequest}` : 'each'} />}
+      <Popover icon="spark" label={t('bulkAi')} disabled={!sel.some(s=>!s.book)} openSignal={props.noteRequest}>
+        {(close, bySignal) => <BulkAiMenu ids={sel.filter(s=>!s.book).map(s=>s.id)} close={close} onNote={setNote} onOpen={props.onOpen} initialMode={bySignal ? 'note' : 'each'} key={bySignal ? `n${props.noteRequest}` : 'each'} />}
       </Popover>
 
       <Popover icon="copy" label={t('bulkExport')} disabled={none}>
