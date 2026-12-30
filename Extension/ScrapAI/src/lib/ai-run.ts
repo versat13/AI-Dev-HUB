@@ -35,18 +35,32 @@ export async function setGeminiKey(key: string): Promise<void> {
   else await browser.storage.local.remove(GEMINI_KEY_STORAGE);
 }
 
-/** 処理中・完了・失敗の状態（ポップアップなどのボタン表示用。ブラウザを閉じれば消える） */
-export async function setJob(scrapId: string, job: Omit<Job, 'at'>): Promise<void> {
-  const cur = ((await browser.storage.session.get(JOBS_KEY))[JOBS_KEY] as Jobs | undefined) ?? {};
-  await browser.storage.session.set({ [JOBS_KEY]: { ...cur, [scrapId]: { ...job, at: Date.now() } } });
+// 同じキーを読み書きするため、背景処理での更新を順番に適用する。
+let jobWrites = Promise.resolve();
+function updateJobs(change: (jobs: Jobs) => void | false): Promise<void> {
+  const write = jobWrites.then(async () => {
+    const jobs = await getJobs();
+    if (change(jobs) !== false) await browser.storage.session.set({ [JOBS_KEY]: jobs });
+  });
+  jobWrites = write.catch(() => undefined);
+  return write;
+}
+
+export function setJob(scrapId: string, job: Omit<Job, 'at'>, mode?: 'heartbeat'): Promise<void> {
+  return updateJobs((jobs) => {
+    const prev = jobs[scrapId];
+    if (mode === 'heartbeat') {
+      if (prev?.state !== 'running' || (prev.tabId != null && prev.tabId !== job.tabId)) return false;
+    }
+    jobs[scrapId] = { ...job, at: Date.now() };
+  });
 }
 
 /** 状態を消す（一括AIを止めたとき、順番待ちのままの項目など） */
-export async function clearJobs(scrapIds: string[], only?: JobState): Promise<void> {
-  const cur = ((await browser.storage.session.get(JOBS_KEY))[JOBS_KEY] as Jobs | undefined) ?? {};
-  const next = { ...cur };
-  for (const id of scrapIds) if (!only || next[id]?.state === only) delete next[id];
-  await browser.storage.session.set({ [JOBS_KEY]: next });
+export function clearJobs(scrapIds: string[], only?: JobState): Promise<void> {
+  return updateJobs((jobs) => {
+    for (const id of scrapIds) if (!only || jobs[id]?.state === only) delete jobs[id];
+  });
 }
 
 export async function getJobs(): Promise<Jobs> {
@@ -58,6 +72,7 @@ export async function promptFor(
   scrapId: string,
   settings: Pick<Settings, 'locale' | 'aiPromptLang'>,
   templateId: string,
+  reviewedPrompt?: string,
 ): Promise<{ prompt: string; tpl: ResolvedTemplate } | null> {
   const scrap = await db.scraps.get(scrapId);
   if (!scrap) return null;
@@ -67,6 +82,8 @@ export async function promptFor(
   const langs = promptLangs(lang, settings.aiPromptLang, settings.locale === 'auto' ? uiCode : lang);
   const templates = resolveTemplates(await listCustomTemplates(), lang, langs.bodyLang);
   const tpl = templates.find((x) => x.id === templateId) ?? templates[0]!;
+  // 詳細で確認した資料を再取得すると、除外した断片が戻ってしまう。
+  if (reviewedPrompt !== undefined) return { prompt: reviewedPrompt, tpl };
   const frags = await listFragments(scrapId);
   // ノートは元の項目たちを資料にする
   const sources = isNote(scrap) ? await noteSources(scrap) : undefined;

@@ -157,8 +157,8 @@ await mg.goto(`chrome-extension://${extId}/manager.html`);
 await mg.waitForTimeout(600);
 
 // 整理情報（星・ピン・カテゴリ）とAI回答を付ける
-await mg.locator('.m-nav').getByRole('button', { name: 'カテゴリ' }).click();
-await mg.getByLabel('新しいカテゴリ').fill('調査');
+await mg.locator('.m-nav').getByRole('button', { name: '分類を管理' }).click();
+await mg.getByLabel('新しい話題').fill('調査');
 await mg.getByRole('button', { name: '追加' }).click();
 await mg.waitForTimeout(300);
 await ext.evaluate(async (id) => {

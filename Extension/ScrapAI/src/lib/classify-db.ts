@@ -4,7 +4,7 @@ import type { AiAnswer, Scrap } from './types';
 
 // 分類をDBに反映する部分（classify.ts の読み取り結果を、種類とカテゴリにする）
 
-const key = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+export const topicKey = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
 /** プロンプトに渡す既存の話題（カテゴリ名、よく使われている順）と、AIが作った種類の名前 */
 export async function loadVocab(): Promise<Vocab> {
@@ -24,7 +24,7 @@ export async function loadVocab(): Promise<Vocab> {
 /**
  * 回答の「分類」を項目に反映する。
  * - 種類: 手で決めていなければ付ける（AIが付けたものは新しい回答で上書き）
- * - 話題: カテゴリが1つもない項目にだけ付ける。同じ名前（大文字小文字・全角半角・空白の違いは同じとみなす）のカテゴリがあれば使い、なければAIの印付きで作る
+ * - 話題: カテゴリが1つもない項目にだけ付ける。同じ名前（大文字小文字・全角半角・空白の違いは同じとみなす）のカテゴリがあれば使い、なければ提案に留める
  */
 export async function applyClassify(scrapId: string, answer: Pick<AiAnswer, 'sections'>, now = Date.now()): Promise<{ genre?: string; added: string[] }> {
   const body = answer.sections.find((s) => s.key === 'classify')?.body;
@@ -39,12 +39,8 @@ export async function applyClassify(scrapId: string, answer: Pick<AiAnswer, 'sec
   if (c.topics.length && scrap.categoryIds.length === 0) {
     const cats = await db.categories.toArray();
     for (const name of c.topics) {
-      let cat = cats.find((x) => key(x.name) === key(name));
-      if (!cat) {
-        cat = await createCategory(name);
-        await db.categories.update(cat.id, { ai: true });
-        cats.push(cat);
-      }
+      const cat = cats.find((x) => topicKey(x.name) === topicKey(name));
+      if (!cat) continue;
       if (!added.includes(cat.id)) added.push(cat.id);
     }
     patch.categoryIds = added;
@@ -89,20 +85,23 @@ export async function renameGenre(from: string, to: string): Promise<number> {
   });
 }
 
-/** AIの話題案のうち、まだ付いていないものを、カテゴリとして付ける（なければAIの印付きで作る） */
+/** AIの話題案のうち、まだ付いていないものを、カテゴリとして付ける（採用時になければ作る） */
 export async function addTopic(scrapId: string, name: string): Promise<void> {
-  const cats = await db.categories.toArray();
-  let cat = cats.find((x) => key(x.name) === key(name));
-  if (!cat) {
-    cat = await createCategory(name);
-    await db.categories.update(cat.id, { ai: true });
-  }
-  const s = await db.scraps.get(scrapId);
-  if (s && !s.categoryIds.includes(cat.id)) await db.scraps.update(scrapId, { categoryIds: [...s.categoryIds, cat.id], updatedAt: Date.now() });
+  await db.transaction('rw', db.categories, db.scraps, async () => {
+    const s = await db.scraps.get(scrapId);
+    if (!s || !name.trim()) return;
+    const cats = await db.categories.toArray();
+    let cat = cats.find((x) => topicKey(x.name) === topicKey(name));
+    if (!cat) {
+      cat = await createCategory(name);
+      await db.categories.update(cat.id, { ai: true });
+    }
+    if (!s.categoryIds.includes(cat.id)) await db.scraps.update(scrapId, { categoryIds: [...s.categoryIds, cat.id], updatedAt: Date.now() });
+  });
 }
 
 /** 話題案のうち、まだカテゴリとして付いていないもの */
 export function pendingTopics(scrap: Pick<Scrap, 'aiTopics' | 'categoryIds'>, categories: { id: string; name: string }[]): string[] {
-  const on = new Set(categories.filter((c) => scrap.categoryIds.includes(c.id)).map((c) => key(c.name)));
-  return (scrap.aiTopics ?? []).filter((t) => !on.has(key(t)));
+  const on = new Set(categories.filter((c) => scrap.categoryIds.includes(c.id)).map((c) => topicKey(c.name)));
+  return (scrap.aiTopics ?? []).filter((t) => !on.has(topicKey(t)));
 }

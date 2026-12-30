@@ -180,14 +180,14 @@ check('プロンプト: 言語の選択が記憶される', (await ext.evaluate(
 await det.locator('.seg').getByRole('button', { name: 'EN' }).click();
 
 // プロンプト切り替え（要点抽出）→ 形式が変わる、設定に記憶される
-await det.locator('.ai-ask select').selectOption({ label: '要点抽出' });
+await det.locator('.ai-ask .tpl-row select').selectOption({ label: '要点抽出' });
 await det.getByRole('button', { name: 'プロンプトをコピー' }).click();
 await mg.waitForTimeout(300);
 clip = await mg.evaluate(() => navigator.clipboard.readText());
 check('プロンプト切替: 見出しと要点だけ', clip.includes('## Key points') && !clip.includes('## Usefulness'), clip.slice(0, 60));
 const st = await ext.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
 check('テンプレート切替: 記憶される', st?.aiTemplateId === 'builtin-brief', st?.aiTemplateId);
-await det.locator('.ai-ask select').selectOption({ label: '要約' });
+await det.locator('.ai-ask .tpl-row select').selectOption({ label: '要約' });
 
 // 断片の除外
 await det.locator('.ai-frags summary').click();
@@ -197,6 +197,13 @@ await mg.waitForTimeout(300);
 clip = await mg.evaluate(() => navigator.clipboard.readText());
 check('断片の除外: 2つ目（概要）が入らない', !clip.includes('OGの概要文です') && clip.includes('これは本文の段落です'));
 check('断片の除外: 件数表示', /AIに渡す断片（1\/2）/.test(await det.locator('.ai-frags summary').innerText()));
+await det.locator('.destination').selectOption('gemini-api');
+check('送信先の切替で除外が戻らない', await det.locator('.ai-preview pre').textContent() === clip && await det.getByRole('button', { name: /Gemini API.*送信/ }).isVisible());
+await det.getByRole('tab', { name: /本文/ }).click();
+await det.getByRole('tab', { name: /AI/ }).click();
+check('AIの下書きと資料選択を維持', await det.locator('.destination').inputValue() === 'gemini-api' && await det.locator('.ai-preview pre').textContent() === clip);
+await det.locator('.destination').selectOption('chatgpt');
+await mg.screenshot({ path: path.join(OUT, 'send-preview.png') });
 await det.locator('.ai-frags input[type=checkbox]').nth(1).check();
 
 // コピーしてAIサイトを開く
@@ -219,6 +226,7 @@ const good = [
   '## 前提条件', 'Chrome', '## 最初の一歩', '保存ボタンを押す',
   '## 次回AIに渡す指示', 'この記事の続きを調べて', '## 出典URL', 'http://localhost/article',
 ].join('\n');
+await det.locator('.manual-answer:not([open]) > summary').click();
 await det.getByLabel('AIの回答').fill(good);
 await det.getByLabel('回答したAI').selectOption('claude');
 await det.getByRole('button', { name: '回答を保存' }).click();
@@ -228,7 +236,7 @@ let ans = db.aiAnswers.filter((a) => a.scrapId === scrapId);
 check('回答保存: 構造化 ok、原文も保存', ans.length === 1 && ans[0].parseStatus === 'ok' && ans[0].raw === good && ans[0].service === 'claude', JSON.stringify(ans.map((a) => a.parseStatus)));
 check('回答保存: 件数が「AI要約あり」に反映', db.scraps.find((s) => s.id === scrapId)?.aiAnswerCount === 1);
 check('見出し: タイトルが自動で置き換わる', (await det.locator('.title-input').inputValue()) === 'テスト記事を整理した見出し' && db.scraps.find((s) => s.id === scrapId)?.originalTitle === 'テスト記事');
-check('回答欄: 初めは折りたたんである', await det.locator('.ai-answers-fold').evaluate((e) => !e.open));
+check('回答欄: 保存後に結果が見える', await det.locator('.ai-answers-fold').evaluate((e) => e.open));
 await openFold();
 check('見出し: カードの先頭に見出し、残りは折りたたみ', (await det.locator('.answer-headline').first().innerText()).includes('テスト記事を整理した見出し') && !(await det.locator('.answer').first().innerText()).includes('保存ボタンを押す'));
 await det.locator('.answer-more summary').first().click();
@@ -243,9 +251,12 @@ await mg.waitForTimeout(400);
 check('見出し: 元のタイトルに戻せる', (await det.locator('.title-input').inputValue()) === 'テスト記事');
 
 // 形式が違う回答 → 原文のみ
-check('回答後: 回答欄は折りたたみ、「もう一度AIに聞く」は開いている（畳める）', (await det.locator('.ai-panel > .ai-step').first().innerText()).includes('AIの回答') && (await det.locator('.ai-again').evaluate((e) => e.open || !e.open)));
-check('詳細: タブの上にAI要約の枠', (await det.locator('.ai-summary-box').innerText()).includes('段落が12回繰り返される'));
+check('回答後: 再依頼は閉じ、回答を表示', await det.locator('.answer').first().isVisible() && !(await det.locator('.ai-again').evaluate(e => e.open)));
+await det.getByRole('tab', { name: /本文/ }).click();
+check('本文の先頭にAI要約', (await det.locator('.ai-summary-box').innerText()).includes('段落が12回繰り返される'));
+await det.getByRole('tab', { name: /AI/ }).click();
 await openAsk();
+if (!(await det.locator('.manual-answer').evaluate(e => e.open))) await det.locator('.manual-answer summary').click();
 await det.getByLabel('AIの回答').fill('見出しのない自由な回答です。\n<script>alert(1)</script>');
 await det.getByRole('button', { name: '回答を保存' }).click();
 await mg.waitForTimeout(600);
@@ -287,7 +298,7 @@ await mg.reload();
 await mg.waitForTimeout(800);
 await mg.locator('.m-detail').getByRole('tab', { name: /AI/ }).click();
 await openAsk();
-await mg.locator('.m-detail .ai-ask select').selectOption({ label: '私の検証' });
+await mg.locator('.m-detail .ai-ask .tpl-row select').selectOption({ label: '私の検証' });
 await mg.waitForTimeout(400);
 await mg.locator('.m-detail').getByRole('button', { name: 'プロンプトをコピー' }).click();
 await mg.waitForTimeout(300);
@@ -342,7 +353,7 @@ await sp.waitForTimeout(600);
 await sp.getByText('テスト記事').first().click();
 await sp.waitForTimeout(500);
 await sp.getByRole('tab', { name: /AI/ }).click();
-await sp.locator('.ai-panel .ai-answers-fold > summary').click();
+
 await sp.locator('.ai-panel .answer').first().waitFor({ timeout: 5000 }).catch(() => {});
 check('サイドパネル: AI欄と回答が出る', (await sp.locator('.ai-panel').count()) === 1 && /構造化済み/.test(await sp.locator('.ai-panel').innerText()));
 await sp.screenshot({ path: path.join(OUT, 'p4-sidepanel.png'), fullPage: true });

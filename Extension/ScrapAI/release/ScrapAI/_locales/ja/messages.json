@@ -11,6 +11,54 @@
   "saving": {
     "message": "保存中…"
   },
+  "checkSend": {
+    "message": "送信内容を確認"
+  },
+  "noTopics": {
+    "message": "話題なし"
+  },
+  "topicPrinciple": {
+    "message": "種類は資料の形式を1つ、話題は後で探すためのキーワードを複数付けられます。"
+  },
+  "organize": {
+    "message": "整理"
+  },
+  "oneGenre": {
+    "message": "種類を1つ選ぶ"
+  },
+  "keepGenre": {
+    "message": "AIの分類を固定"
+  },
+  "manyTopics": {
+    "message": "話題を付ける（複数可）"
+  },
+  "topicSearch": {
+    "message": "話題を検索・作成"
+  },
+  "topicProposals": {
+    "message": "AIが提案した話題"
+  },
+  "dismissTopics": {
+    "message": "候補を閉じる"
+  },
+  "destination": {
+    "message": "送信先"
+  },
+  "sendTo": {
+    "message": "{0} に送信"
+  },
+  "fillAt": {
+    "message": "{0} に入力（送信なし）"
+  },
+  "copyOpen": {
+    "message": "コピーして {0} を開く"
+  },
+  "viewOptions": {
+    "message": "表示設定"
+  },
+  "savedLibrary": {
+    "message": "保存したスクラップ"
+  },
   "saveButton": {
     "message": "このページをスクラップ"
   },
@@ -105,7 +153,7 @@
     "message": "評価"
   },
   "labelCategory": {
-    "message": "カテゴリ"
+    "message": "話題"
   },
   "labelSort": {
     "message": "並び順"
@@ -132,7 +180,7 @@
     "message": "星{0}"
   },
   "categoryNone": {
-    "message": "カテゴリがありません"
+    "message": "話題がありません"
   },
   "pinnedOnly": {
     "message": "ピン留めのみ"
@@ -150,7 +198,10 @@
     "message": "タイトル順"
   },
   "emptyList": {
-    "message": "まだ何も保存されていません。「このページをスクラップ」を押してください。"
+    "message": "保存したいページで拡張機能のアイコンを開き、「このページをスクラップ」を押してください。"
+  },
+  "clearSearchFilters": {
+    "message": "検索と絞り込みを解除"
   },
   "emptyFiltered": {
     "message": "条件に合う項目がありません。"
@@ -192,16 +243,16 @@
     "message": "メモ（保存した理由、試したいことなど）"
   },
   "categories": {
-    "message": "カテゴリ"
+    "message": "話題"
   },
   "newCategory": {
-    "message": "新しいカテゴリ"
+    "message": "新しい話題"
   },
   "addCategory": {
     "message": "追加"
   },
   "noCategories": {
-    "message": "カテゴリはまだありません。"
+    "message": "話題はまだありません。"
   },
   "fragments": {
     "message": "断片（{0}）"
@@ -249,7 +300,7 @@
     "message": "一覧"
   },
   "navCategories": {
-    "message": "カテゴリ"
+    "message": "分類を管理"
   },
   "navSettings": {
     "message": "設定"
@@ -264,10 +315,10 @@
     "message": "選択解除"
   },
   "bulkAddCategory": {
-    "message": "カテゴリを付与…"
+    "message": "話題を付与…"
   },
   "bulkRemoveCategory": {
-    "message": "カテゴリを外す…"
+    "message": "話題を外す…"
   },
   "confirmBulkDelete": {
     "message": "{0}件を断片・AIの回答ごと削除します。元に戻せません。"
@@ -291,13 +342,13 @@
     "message": "削除"
   },
   "confirmDeleteCategory": {
-    "message": "カテゴリ「{0}」を削除しますか？項目は残り、このカテゴリだけが外れます。"
+    "message": "話題「{0}」を削除しますか？項目は残り、この話題だけが外れます。"
   },
   "categoryUsage": {
     "message": "{0}件"
   },
   "categoryNamePlaceholder": {
-    "message": "カテゴリ名"
+    "message": "話題名"
   },
   "save": {
     "message": "保存"
@@ -333,7 +384,7 @@
     "message": "サイト設定"
   },
   "pickElement": {
-    "message": "ページの要素を選ぶ"
+    "message": "抽出ルールを作る"
   },
   "pickerTip": {
     "message": "保存したい部分をクリック（↑↓で範囲を調整、Escで中止）"
@@ -624,7 +675,7 @@
     "message": "選んだ内容を1つのJSONファイルに書き出します。スクラップと断片は常に含まれます。"
   },
   "exportOrganize": {
-    "message": "星・ピン・カテゴリを含める"
+    "message": "星・ピン・話題を含める"
   },
   "exportAnswers": {
     "message": "AIの回答を含める"
@@ -732,10 +783,10 @@
     "message": "その他の操作"
   },
   "editCategories": {
-    "message": "カテゴリを編集"
+    "message": "話題を編集"
   },
   "addCategoryShort": {
-    "message": "＋ カテゴリ"
+    "message": "＋ 話題"
   },
   "detailTabs": {
     "message": "表示する内容"
@@ -1089,7 +1140,7 @@
     "message": "件"
   },
   "bulkCategory": {
-    "message": "カテゴリ"
+    "message": "話題"
   },
   "bulkRating": {
     "message": "評価"
@@ -1116,7 +1167,7 @@
     "message": "項目を選ぶと操作できます"
   },
   "aiRun": {
-    "message": "AI要約"
+    "message": "AIに依頼"
   },
   "aiRunning": {
     "message": "処理中…"
@@ -1128,7 +1179,7 @@
     "message": "失敗"
   },
   "aiRunHelp": {
-    "message": "AIのタブを裏で開き、要約を頼んで取り込みます（成功したらタブを閉じます）"
+    "message": "送信する内容と送り先を確認します。"
   },
   "aiRunFailedHelp": {
     "message": "自動で取り込めませんでした。もう一度押すか、開いたタブの「ScrapAIに取り込む」を使ってください"
@@ -1500,7 +1551,7 @@
     "message": "新しい種類の名前"
   },
   "categoryByAi": {
-    "message": "AIが話題として作ったカテゴリ"
+    "message": "AIが作った話題"
   },
   "fragLabel_aiSummary": {
     "message": "AI要約"
@@ -1512,13 +1563,13 @@
     "message": "少なく表示"
   },
   "topicSuggest": {
-    "message": "AIの話題案。押すとカテゴリとして付けます"
+    "message": "押すとこの話題を付けます"
   },
   "mergeInto": {
     "message": "統合…"
   },
   "mergeCategory": {
-    "message": "「{0}」をほかのカテゴリに統合"
+    "message": "「{0}」をほかの話題に統合"
   },
   "confirmMergeCategory": {
     "message": "「{0}」を「{1}」に統合しますか？「{0}」が付いた項目は「{1}」になり、「{0}」は消えます。"

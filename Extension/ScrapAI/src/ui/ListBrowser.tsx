@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '@/lib/i18n';
 import type { ListData } from '@/lib/list';
 import { DEFAULT_PARAMS, isFiltered, type ListParams } from '@/lib/query';
@@ -8,9 +8,11 @@ import { bodyFragment } from '@/lib/text';
 import type { Category, Density, Settings } from '@/lib/types';
 import { ActiveFilters, FilterPanel, SearchBox } from './Filters';
 import { Icon } from './icons';
-import { setSettings } from '@/lib/settings';
+import { getSettings, setSettings } from '@/lib/settings';
 import { useAiJobs, useCategories, useListData, useLive, useThumbs } from './hooks';
-import { useAiRun } from './ai-run-ui';
+import { runAi } from './ai-run-ui';
+import { pickService, promptFor } from '@/lib/ai-run';
+import { GEMINI_API } from '@/lib/types';
 import { Pager, pageSlice } from './Pager';
 import { MAX_CATS, ScrapRow } from './ScrapRow';
 
@@ -21,6 +23,7 @@ export const BROWSER_PAGE_SIZE = 50;
 export function ScrapList(props: {
   data: ListData | undefined;
   params: ListParams;
+  onReset: (params: ListParams) => void;
   categories: Category[];
   density: Density;
   columns?: number;
@@ -78,7 +81,14 @@ export function ScrapList(props: {
     <>
       {!props.hideCount && <p class="count" aria-live="polite">{t('itemCount', data.items.length)}</p>}
       {empty ? (
-        <p class="empty">{empty}</p>
+        <div class="empty" role="status">
+          <p>{empty}</p>
+          {data.total > 0 && (params.q || isFiltered({ ...params, view: 'active' })) && (
+            <button onClick={() => props.onReset({
+              ...DEFAULT_PARAMS, view: params.view, sort: params.sort, pinnedFirst: params.pinnedFirst,
+            })}>{t('clearSearchFilters')}</button>
+          )}
+        </div>
       ) : (
         <ul
           data-density={props.density}
@@ -131,6 +141,17 @@ export function ListBrowser(props: {
     pinnedFirst: props.settings.pinnedFirst,
   });
   const [page, setPage] = useState(1);
+  const list = useRef<HTMLDivElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (props.activeId) return;
+    const target = previous.current;
+    if (target?.isConnected) target.focus({ preventScroll: true });
+    previous.current = null;
+  }, [props.activeId]);
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+  }, [params, page]);
   // 検索・絞り込みを変えたら1ページ目に戻す
   const setParams = (p: ListParams) => {
     setParams0(p);
@@ -139,7 +160,7 @@ export function ListBrowser(props: {
   const [showFilters, setShowFilters] = useState(false);
   const [face, setFace] = useState<Settings['listFace']>(props.settings.listFace);
   const categories = useCategories();
-  const runAi = useAiRun();
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const data = useListData(params);
   const paged = pageSlice(data?.items ?? [], page, BROWSER_PAGE_SIZE);
   const shown = data ? { ...data, items: paged.items } : undefined;
@@ -180,19 +201,24 @@ export function ListBrowser(props: {
           categories={categories}
         />
       )}
-      <div class="browser-list">
+      <div class="browser-list" ref={list}>
         <ScrapList
           data={shown}
+          onReset={setParams}
           params={params}
           categories={categories}
           density="compact"
           face={face}
           hideCount
-          aiRun={runAi}
+          aiRun={setReviewId}
           activeId={props.activeId}
-          onOpen={props.onOpen}
+          onOpen={(id) => {
+            previous.current = document.activeElement as HTMLElement;
+            props.onOpen(id);
+          }}
         />
       </div>
+      {reviewId && <SendReview id={reviewId} close={() => setReviewId(null)} />}
       <Pager compact page={paged.page} pages={paged.pages} onPage={setPage} />
     </section>
   );
@@ -205,5 +231,46 @@ export function FaceToggle({ value, onChange, compact }: { value: Settings['list
       <button aria-pressed={value === 'ai'} aria-label={t('faceAi')} onClick={() => onChange('ai')}>✦ {compact ? 'AI' : t('faceAi')}</button>
       <button aria-pressed={value === 'original'} onClick={() => onChange('original')}>{t('faceOriginal')}</button>
     </div>
+  );
+}
+
+/** 一覧からも、送信前に実際のプロンプトを確認できるようにする。 */
+function SendReview({ id, close }: { id: string; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState<{ settings: Settings; name: string; recipe: string; templateId: string; prompt: string }>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    let active = true;
+    async function prepare() {
+      const settings = await getSettings();
+      const svc = pickService(settings);
+      const name = settings.aiButtonService === GEMINI_API ? t('geminiApiName')
+        : svc?.id === settings.aiButtonService ? svc.name : '';
+      const built = await promptFor(id, settings, settings.aiButtonTemplateId);
+      if (!name || !built?.prompt.trim()) throw new Error();
+      if (active) setDraft({ settings, name, recipe: built.tpl.name, templateId: built.tpl.id, prompt: built.prompt });
+    }
+    void prepare().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; el.close(); };
+  }, [id]);
+  return (
+    <dialog class="send-review" ref={dialog} onCancel={close} aria-label={t('checkSend')}>
+      <h2>{t('checkSend')}</h2>
+      {draft ? (
+        <>
+          <p>{draft.recipe} · {draft.name}</p>
+          <pre class="frag-text" tabIndex={0}>{draft.prompt}</pre>
+        </>
+      ) : <p role="status">{failed ? t('aiRunFailed') : '…'}</p>}
+      <div class="send-actions">
+        <button autoFocus onClick={close}>{t('cancel')}</button>
+        {draft && <button class="primary" onClick={() => {
+          void runAi(draft.settings, id, { serviceId: draft.settings.aiButtonService, templateId: draft.templateId, reviewedPrompt: draft.prompt });
+          close();
+        }}>{t('sendTo', draft.name)}</button>}
+      </div>
+    </dialog>
   );
 }

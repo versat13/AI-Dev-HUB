@@ -27,7 +27,6 @@ import { formatDateTime, formatRelative, fragLabel } from './format';
 import { useAiJobs, useLive } from './hooks';
 import { runAi } from './ai-run-ui';
 import { getGeminiKey } from '@/lib/ai-run';
-import { Icon } from './icons';
 import { TemplateOptions, forSingle } from './TemplateSelect';
 import { noteSources } from '@/lib/notes';
 import { loadVocab } from '@/lib/classify-db';
@@ -144,12 +143,15 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [note, setNote] = useState('');
   const [raw, setRaw] = useState('');
+  const [destination, setDestination] = useState('chatgpt');
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [service, setService] = useState<AiServiceId>('chatgpt');
   const [lastService, setLastService] = useState<AiServiceId | null>(null);
 
   const [applyHeadline, setApplyHeadline] = useState(true);
-  const [askOpen, setAskOpen] = useState(true);
-  const [recipeFilter, setRecipeFilter] = useState<string | null>(null); // 回答をレシピで絞る（null = すべて） // 回答があっても「もう一度AIに聞く」は開いておく（畳めます）
+  const [askOpen, setAskOpen] = useState(false);
+  const [recipeFilter, setRecipeFilter] = useState<string | null>(null);
   const jobs = useAiJobs();
   const apiJob = jobs[scrap.id];
   const hasKey = !!useLive(getGeminiKey, []);
@@ -160,7 +162,10 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
       setPromptMode(s.aiPromptLang);
       setTemporaryChat(s.aiTemporaryChat);
       setDirect(s.aiDirect);
-      setServices(getServices(s.aiServices));
+      const available = getServices(s.aiServices);
+      setServices(available);
+      setDestination(s.aiButtonService === 'gemini-api' || available.some(x => x.id === s.aiButtonService) ? s.aiButtonService : available[0]!.id);
+      setReady(true);
       setAutoSend(s.aiAutoSend);
       // 回答の言語: 表示言語を固定していればそれ、自動ならブラウザの言語（日英以外も可）
       setUiCode(s.locale === 'auto' ? browser.i18n.getUILanguage() : lang);
@@ -174,6 +179,32 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const vocab = useLive(loadVocab, []); // 分類で使い回させる既存の話題・種類
   const prompt = buildPrompt(tpl, scrap, used, langs, (l) => fragLabel(l, langs.bodyLang), sources ?? undefined, vocab ?? undefined);
 
+  const target = services.find((x) => x.id === destination);
+  const api = destination === 'gemini-api';
+  const action = api || (direct && (autoSend || target?.autoSend)) ? 'sendTo' : direct ? 'fillAt' : 'copyOpen';
+  const targetName = api ? t('geminiApiName') : target?.name ?? '';
+  const unavailable = !ready || busy || !prompt.trim() || (isNote && !sources?.length);
+  async function submitPrompt() {
+    if (unavailable) return;
+    setBusy(true);
+    setNote('');
+    try {
+      if (!api) {
+        if (target) await copyPrompt(target);
+        return;
+      }
+      if (!hasKey) return setNote(t('geminiNoKey'));
+      await runAi(await getSettings(), scrap.id, {
+        serviceId: 'gemini-api', templateId: tpl.id, reviewedPrompt: prompt,
+        fragmentIds: used.length === frags.length ? undefined : used.map((f) => f.id),
+      });
+    } catch {
+      setNote(t('aiRunFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function chooseTemplate(id: string) {
     setTemplateId(id);
     await setSettings({ aiTemplateId: id });
@@ -183,7 +214,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
     // ボタン一つ方式: そのサイトへのアクセスを（初回だけ）許可してもらい、入力と取り込みを自動にする。
     // 許可の確認はクリックの直後に出す必要があるので、コピーより先に行う
     if (open && direct) {
-      const origins = [new URL(open.url).origin + '/*'];
+      const origins = [new URL(serviceUrl(open, temporaryChat)).origin + '/*'];
       let granted = false;
       try {
         granted = (await browser.permissions.contains({ origins })) || (await browser.permissions.request({ origins }));
@@ -195,7 +226,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
         setService(open.id);
         setLastService(open.id);
         setNote(t('aiDirectOpened', open.name));
-        await browser.runtime.sendMessage({
+        const result = await browser.runtime.sendMessage({
           type: 'ai-open',
           url: serviceUrl(open, temporaryChat),
           bridge: {
@@ -216,6 +247,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
             },
           },
         });
+        if (!result?.ok) setNote(t('aiRunFailed'));
         return;
       }
     }
@@ -240,6 +272,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
       applyToScrap: applyHeadline,
     });
     setRaw('');
+    setRecipeFilter(null);
     setAskOpen(false); // 保存したら回答を主役にする
     setNote(saved.applied?.titleChanged ? t('aiAnswerSavedTitled') : t('aiAnswerSaved'));
   }
@@ -248,7 +281,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
   const steps = (
     <>
       <div class="ai-step">
-        <h4><span class="step-no">1</span>{t('aiStepAsk')}</h4>
+        <h4>{t('aiStepAsk')}</h4>
         <div class="ai-ask">
           <div class="tpl-row">
           <label class="field">
@@ -275,7 +308,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
           )}
           </div>
 
-          {frags.length > 1 && (
+          {!isNote && frags.length > 0 && (
             <details class="ai-frags">
               <summary>{t('aiFragsUsed', used.length, frags.length)}</summary>
               {frags.map((f, i) => (
@@ -297,44 +330,31 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
             </details>
           )}
 
-          <div class="ai-services">
-            {services.filter((s) => s.builtIn).map((s) => (
-              <button key={s.id} class="service" onClick={() => copyPrompt(s)} title={t('aiCopyAndOpenTitle', s.name)}>
-                {s.name} <Icon name="external" size={12} />
-              </button>
-            ))}
-            <button
-              class="service"
-              disabled={apiJob?.state === 'running'}
-              title={t('geminiApiTitle')}
-              onClick={async () => {
-                if (!hasKey) return setNote(t('geminiNoKey'));
-                setNote(t('aiRunning'));
-                await runAi(await getSettings(), scrap.id, { serviceId: 'gemini-api', templateId: tpl.id });
-              }}
-            >
-              {t('geminiApiName')}
+          <details class="ai-preview">
+            <summary>{t('aiPreview', prompt.length)}</summary>
+            <pre class="frag-text">{prompt}</pre>
+          </details>
+          <label class="field">
+            <span>{t('destination')}</span>
+            <select class="destination" value={destination} onChange={(e) => { setDestination(e.currentTarget.value); setNote(''); }}>
+              {services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              <option value="gemini-api">{t('geminiApiName')}</option>
+            </select>
+          </label>
+          <div class="send-actions">
+            <button class="primary" disabled={unavailable || (api && apiJob?.state === 'running')} onClick={submitPrompt}>
+              {busy ? t('aiRunning') : t(action, targetName)}
             </button>
-            {services.filter((s) => !s.builtIn).map((s) => (
-              <button key={s.id} class="service" onClick={() => copyPrompt(s)} title={t('aiCopyAndOpenTitle', s.name)}>
-                {s.name} <Icon name="external" size={12} />
-              </button>
-            ))}
+            <button disabled={unavailable} onClick={() => copyPrompt()}>{t('aiCopyPrompt')}</button>
           </div>
-          <div class="ai-sub">
-            <button class="link" onClick={() => copyPrompt()}>{t('aiCopyPrompt')}</button>
-            <details class="ai-preview">
-              <summary>{t('aiPreview', prompt.length)}</summary>
-              <pre class="frag-text">{prompt}</pre>
-            </details>
-          </div>
+          {api && apiJob?.state === 'done' && <p class="note-line" role="status">{t('aiRunDone')}</p>}
           {apiJob?.state === 'failed' && apiJob.reason && <p class="note-line warn" role="status">{t('aiRunFailed')}: {apiJob.reason}</p>}
           {note && <p class="note-line" role="status">{note}</p>}
         </div>
       </div>
 
-      <div class="ai-step">
-        <h4><span class="step-no">2</span>{t('aiStepPaste')}</h4>
+      <details class="ai-step manual-answer">
+        <summary>{t('aiStepPaste')}</summary>
         <div class="ai-paste">
           <textarea
             rows={4}
@@ -370,7 +390,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
           </label>
           {lastService && <p class="help">{t('aiPasteHint')}</p>}
         </div>
-      </div>
+      </details>
 
     </>
   );
@@ -386,7 +406,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
         steps
       ) : (
         <>
-          <details class="ai-step ai-answers-fold">
+          <details class="ai-step ai-answers-fold" key={answers[0]?.id} open>
             <summary>{t('aiAnswers', answers.length)}</summary>
             {recipeIds.length > 1 && (
               <div class="chips recipe-chips" role="group" aria-label={t('aiFilterByRecipe')}>

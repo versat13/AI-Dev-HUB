@@ -46,6 +46,8 @@ interface AiAnswerMessage {
   auto?: boolean; // AIボタンの自動取り込み
 }
 interface AiRunMessage {
+  reviewedPrompt?: string;
+  fragmentIds?: string[];
   type: 'ai-run';
   scrapId: string;
   serviceId?: string; // 省略時は設定のAIボタンの送り先（詳細画面の「聞く」からは指定する）
@@ -302,7 +304,7 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
   };
   try {
     const serviceId = msg.serviceId ?? settings.aiButtonService;
-    const built = await promptFor(msg.scrapId, settings, msg.templateId ?? settings.aiButtonTemplateId);
+    const built = await promptFor(msg.scrapId, settings, msg.templateId ?? settings.aiButtonTemplateId, msg.reviewedPrompt);
     if (!built) return await fail('no-scrap');
     await setJob(msg.scrapId, { state: 'running', long: serviceId === GEMINI_API });
 
@@ -314,6 +316,7 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
         scrapId: msg.scrapId,
         raw,
         service: GEMINI_API,
+        fragmentIds: msg.fragmentIds,
         templateId: built.tpl.id,
         expected: built.tpl.sections,
         applyToScrap: settings.aiApplyHeadline,
@@ -372,15 +375,13 @@ async function handleAiNote(msg: AiNoteMessage): Promise<{ ok: boolean; noteId?:
 
 /** 自動取り込みが失敗したとき: タブを手前に出して、手動の「取り込む」ボタンで続けられるようにする */
 async function handleAiJob(msg: AiJobMessage, tabId?: number): Promise<void> {
-  const prev = ((await browser.storage.session.get('aiJobs')).aiJobs as Record<string, { tabId?: number; state?: string }> | undefined)?.[msg.scrapId];
-  // 定期連絡は、すでに完了・失敗と決まったものを上書きしない
-  if (msg.state === 'running' && prev?.state && prev.state !== 'running') return;
+  if (msg.state === 'running') return setJob(msg.scrapId, { state: 'running', tabId }, 'heartbeat');
+  const prev = (await getJobs())[msg.scrapId];
   // 一括AIの途中の失敗はタブを手前に出さない（次の項目へ進む。タブは残すので、あとで手動で取り込める）
   const b = await getBatch();
   const inBatch = batchActive(b) && b.current === msg.scrapId;
   const id = tabId ?? prev?.tabId;
-  if (msg.state === 'running') await setJob(msg.scrapId, { state: msg.state, reason: msg.reason, tabId: id });
-  else await endJob(msg.scrapId, msg.state, msg.reason, id);
+  await endJob(msg.scrapId, msg.state, msg.reason, id);
   if (msg.state === 'failed' && id != null && !inBatch) {
     const tab = await browser.tabs.update(id, { active: true }).catch(() => undefined);
     if (tab?.windowId != null) await browser.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
@@ -522,6 +523,10 @@ export default defineBackground(() => {
       return true;
     }
     if (type === 'ai-run') {
+      if ((message as AiRunMessage).reviewedPrompt !== undefined && !_sender.url?.startsWith(browser.runtime.getURL('/'))) {
+        sendResponse({ ok: false });
+        return false;
+      }
       handleAiRun(message as AiRunMessage).then(sendResponse);
       return true;
     }

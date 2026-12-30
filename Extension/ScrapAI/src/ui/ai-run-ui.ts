@@ -1,15 +1,13 @@
-import { useEffect, useRef } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import { getServices } from '@/lib/ai';
 import { GEMINI_ORIGIN, getGeminiKey, setJob } from '@/lib/ai-run';
-import { getSettings } from '@/lib/settings';
 import { GEMINI_API, type Settings } from '@/lib/types';
 
 /**
  * AIを動かす（AIボタン・詳細画面の「Gemini API」）。送り先（AIサービスまたはGemini API）へのアクセスを
  * 初回だけ許可してもらい、背景に任せる。許可の確認はクリックの直後に出す必要があるので、設定は先に読んでおく。
  */
-export async function runAi(s: Settings, scrapId: string, opts: { serviceId?: string; templateId?: string } = {}): Promise<void> {
+export async function runAi(s: Settings, scrapId: string, opts: { serviceId?: string; templateId?: string; reviewedPrompt?: string; fragmentIds?: string[] } = {}): Promise<void> {
   const access = await ensureAiAccess(s, opts.serviceId ?? s.aiButtonService);
   if (access !== 'ok') return void (await setJob(scrapId, { state: 'failed', reason: access }));
   await browser.runtime.sendMessage({ type: 'ai-run', scrapId, ...opts });
@@ -55,18 +53,4 @@ export async function startAiNote(
   if (access !== 'ok') return { ok: false, reason: access };
   if (input.serviceId === GEMINI_API && !(await getGeminiKey())) return { ok: false, reason: 'no-key' };
   return (await browser.runtime.sendMessage({ type: 'ai-note', ...input })) as { ok: boolean; reason?: string; noteId?: string };
-}
-
-/** カードのAIボタンを押したときの処理 */
-export function useAiRun(): (scrapId: string) => void {
-  const cfg = useRef<Settings | null>(null);
-  useEffect(() => {
-    void getSettings().then((s) => (cfg.current = s));
-    const on = (c: Record<string, { newValue?: unknown }>, area: string) => {
-      if (area === 'local' && c.settings?.newValue) cfg.current = c.settings.newValue as Settings;
-    };
-    browser.storage.onChanged.addListener(on);
-    return () => browser.storage.onChanged.removeListener(on);
-  }, []);
-  return async (scrapId) => runAi(cfg.current ?? (await getSettings()), scrapId);
 }

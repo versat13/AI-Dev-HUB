@@ -57,10 +57,7 @@ function Popover(props: { icon: string; label: string; disabled?: boolean; openS
   );
 }
 
-/**
- * 一覧の操作バー（Gmail のように常に出す）。左: 全選択のチェック・件数・選択の操作、
- * 中: 選んだ項目への操作（アイコン+短い名前）。何も選んでいないときは操作が薄くなる。
- */
+/** ページ選択は常設。選択した時だけ編集操作を表示する。 */
 export function BulkBar(props: {
   items: Scrap[]; // 絞り込み後の全件
   pageIds: string[]; // 今のページに出ている項目
@@ -68,7 +65,7 @@ export function BulkBar(props: {
   categories: Category[];
   view: ViewMode;
   activeId: string | null;
-  onSelectPage: () => void;
+  onSelectPage: (checked: boolean) => void;
   onClear: () => void;
   onActiveGone: () => void;
   onOpen?: (id: string) => void; // 作ったノートを詳細で開く
@@ -117,10 +114,11 @@ export function BulkBar(props: {
         class="bulk-check"
         aria-label={t('selectAll')}
         checked={props.pageIds.length > 0 && pageSelected === props.pageIds.length}
-        onChange={() => (pageSelected === props.pageIds.length ? props.onClear() : props.onSelectPage())}
+        disabled={!props.pageIds.length}
+        onChange={(e) => props.onSelectPage(e.currentTarget.checked)}
       />
       {/* 狭いときは短い言葉にする（名前は aria-label で変えない） */}
-      <button class="link" aria-label={t('selectAll')} onClick={props.onSelectPage} disabled={props.pageIds.length === 0}>
+      <button class="link" aria-label={t('selectAll')} onClick={() => props.onSelectPage(true)} disabled={props.pageIds.length === 0}>
         <span class="long">{t('selectAll')}</span><span class="short">{t('selectAllShort')}</span>
       </button>
       <button class="link" aria-label={t('clearSelection')} onClick={props.onClear} disabled={none}>

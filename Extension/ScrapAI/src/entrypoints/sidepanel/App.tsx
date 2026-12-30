@@ -66,7 +66,7 @@ export function App({ settings }: { settings: Settings }) {
 
   return (
     <main class="panel">
-      {selectedId ? (
+      {selectedId && (
         <DetailView
           key={selectedId}
           scrapId={selectedId}
@@ -74,22 +74,22 @@ export function App({ settings }: { settings: Settings }) {
           onClose={() => setSelectedId(null)}
           onOpenOther={(id) => setSelectedId(id)}
         />
-      ) : (
-        <div class="panel-list" key="list">
-          {/* パネルの名前は Chrome が上に出すので、ここでは見出しを出さない */}
-          <ListBrowser
-            settings={settings}
-            onOpen={setSelectedId}
-            barExtra={
-              <>
-                <button class="icon-btn" aria-label={t('openManager')} title={t('openManager')} onClick={() => openManager()}>
-                  <Icon name="manager" />
-                </button>
-              </>
-            }
-          />
-        </div>
       )}
+      <div class="panel-list" hidden={!!selectedId}>
+        {/* パネルの名前は Chrome が上に出すので、ここでは見出しを出さない */}
+        <ListBrowser
+          activeId={selectedId}
+          settings={settings}
+          onOpen={setSelectedId}
+          barExtra={
+            <>
+              <button class="icon-btn" aria-label={t('openManager')} title={t('openManager')} onClick={() => openManager()}>
+                <Icon name="manager" />
+              </button>
+            </>
+          }
+        />
+      </div>
     </main>
   );
 }

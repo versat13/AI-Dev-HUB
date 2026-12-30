@@ -269,12 +269,12 @@ const xs2 = db.scraps.find((s) => s.id === out.scrapId);
 const xf2 = db.fragments.filter((f) => f.scrapId === xs2?.id);
 check('文字数上限: 20字で切り詰められ truncated', xf2[0]?.text.length === 20 && xf2[0]?.truncated === true, String(xf2[0]?.text.length));
 
-// ポップアップに「ページの要素を選ぶ」がある
+// ポップアップに「抽出ルールを作る」がある
 const pop = await ctx.newPage();
 await pop.setViewportSize({ width: 420, height: 600 });
 await pop.goto(`chrome-extension://${extId}/popup.html`);
 await pop.waitForTimeout(600);
-check('ポップアップ: 要素を選ぶ/サイト設定のリンクがある', (await pop.getByRole('button', { name: /ページの要素を選ぶ|Pick an element/ }).count()) === 1);
+check('ポップアップ: 抽出ルールを作る/サイト設定のリンクがある', (await pop.getByRole('button', { name: /抽出ルールを作る|Set extraction rule/ }).count()) === 1);
 
 await ctx.close();
 server.close();

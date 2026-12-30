@@ -189,7 +189,7 @@ async function openUi(file, w = 380, h = 600, tabId) {
   const ui = await ctx.newPage();
   ui.on('pageerror', (e) => errs.push(file + ': ' + e.message));
   ui.on('dialog', (d) => d.accept());
-  if (tabId) await ui.addInitScript((id) => { chrome.tabs.query = async () => [{ id }]; }, tabId);
+  if (tabId) await ui.addInitScript((id) => { chrome.tabs.query = async () => [await chrome.tabs.get(id)]; }, tabId);
   await ui.setViewportSize({ width: w, height: h });
   await ui.goto(`chrome-extension://${extId}/${file}`);
   await ui.waitForTimeout(800);
@@ -203,6 +203,13 @@ check('ポップアップ: 開いただけでは保存されない', (await dump
 check('ポップアップ: 一覧に既存項目が出る', (await pop.locator('main').innerText()).includes('テスト記事'));
 check('ポップアップ: カードの右側にAIボタンがある', (await pop.locator('.browser-list .ai-run').count()) > 0);
 check('ポップアップ: 保存ボタンがある', await pop.getByRole('button', { name: 'このページをスクラップ' }).isVisible());
+check('保存対象のページ名が見える', await pop.locator('.capture-title').innerText() === '別の記事');
+await pop.locator('.ai-run').first().click();
+await pop.locator('.send-review pre').waitFor();
+check('一覧から送信前に内容と送り先を確認', (await pop.locator('.send-review').innerText()).includes('ChatGPT') && (await pop.locator('.send-review pre').innerText()).includes('localhost'));
+await pop.screenshot({ path: path.join(OUT, 'quick-review.png') });
+await pop.keyboard.press('Escape');
+check('Escで送信せずに戻れる', await pop.locator('.send-review').count() === 0 && (await dump()).scraps.length === n0);
 await pop.screenshot({ path: path.join(OUT, 'p2-popup-list.png') });
 await pop.getByRole('button', { name: 'このページをスクラップ' }).click();
 await pop.waitForTimeout(1500);
@@ -225,7 +232,11 @@ await pop.waitForTimeout(1200);
 const btns = await pop.locator('.banner .actions button').allInnerTexts();
 check('ポップアップ: 保存済みのボタンは「上書き保存」「新規保存」の順', btns[0] === '上書き保存' && btns[1] === '新規保存', btns.join('|'));
 // カードを押すと、サイドパネルではなくポップアップの中に詳細が出る
-await pop.locator('.browser-list .row-main').first().click();
+await pop.addStyleTag({ content: '.popup .browser-list { max-height: 100px; }' });
+const listOffset = () => pop.locator('.browser-list').evaluate(el => el.scrollTop);
+await pop.locator('.browser-list').evaluate(el => { el.scrollTop = el.scrollHeight; });
+const scrollBefore = await listOffset();
+await pop.locator('.browser-list .row-main').last().click();
 await pop.waitForSelector('main.popup.detail');
 await pop.waitForFunction(() => (document.querySelector('main.popup.detail')?.innerText ?? '').length > 20).catch(() => {});
 check('ポップアップ: カードを押すとポップアップ内に詳細が出る', (await pop.locator('main.popup.detail').innerText()).length > 20);
@@ -233,6 +244,7 @@ await pop.screenshot({ path: path.join(OUT, 'p15-popup-detail.png') });
 await pop.locator('main.popup.detail').getByRole('button', { name: '戻る' }).first().click();
 await pop.waitForSelector('.browser-list .row');
 check('ポップアップ: 戻ると一覧に戻る', (await pop.locator('.browser-list .row').count()) > 0);
+check('ポップアップ: 詳細から戻ると位置とフォーカスを復元', scrollBefore > 0 && await listOffset() === scrollBefore && await pop.locator('.row-main').last().evaluate(el => el === document.activeElement));
 await pop.close();
 
 // 管理画面
@@ -242,26 +254,40 @@ const rows = () => mg.locator('.scrap-row, li.row, [data-scrap-id]');
 let body = await mg.locator('body').innerText();
 check('管理: 一覧に3件以上', ['テスト記事', 'AIスレ', '別の記事'].every((x) => body.includes(x)));
 
+// 幅が狭いと詳細は一覧の位置で開き、閉じると一覧へ戻る
+await mg.setViewportSize({ width: 860, height: 550 });
+await mg.locator('.row-main').first().click();
+await mg.locator('.m-detail .back').waitFor();
+check('狭い管理画面で詳細が画面内に開く', await mg.locator('.m-detail .back').evaluate(el => el.getBoundingClientRect().bottom < innerHeight) && await mg.locator('.m-main').isHidden());
+await mg.locator('.m-detail .back').click();
+await mg.setViewportSize({ width: 1280, height: 800 });
+
 // 検索
 await mg.getByPlaceholder('タイトル・URL・メモ・本文を検索').fill('ローカルLLM');
 await mg.waitForTimeout(500);
 body = await mg.locator('.m-main').innerText();
 check('管理: 本文検索でAIスレのみ', body.includes('AIスレ') && !body.includes('テスト記事'));
-await mg.getByPlaceholder('タイトル・URL・メモ・本文を検索').fill('');
+await mg.locator('.search').fill('ゼロ件の確認345969');
+await mg.getByRole('button', { name: '検索と絞り込みを解除' }).click();
+await mg.locator('.row-main').first().waitFor();
+check('ゼロ件から一覧に戻れる', (await mg.locator('.search').inputValue()) === '' && await mg.locator('.row-main').count() >= 3);
 await mg.waitForTimeout(400);
 
+await mg.locator('.m-nav').getByRole('button', { name: /話題なし/ }).click();
+check('話題なしをまとめて表示', await mg.locator('.library-heading h2').innerText() === '話題なし');
+await mg.locator('.m-nav').getByRole('button', { name: /一覧/ }).click();
 // 詳細を開く→星・ピン・メモ・カテゴリ
 await mg.locator('.m-main').getByText('テスト記事').first().click();
 await mg.waitForTimeout(600);
 const det = mg.locator('.m-detail');
 check('管理: 詳細ペインが開く', await det.isVisible());
+await det.getByRole('tab', { name: '整理' }).click();
 await det.getByRole('button', { name: '星5' }).click();
 await det.getByRole('button', { name: /ピン留め/ }).click();
 await det.getByLabel('メモ').fill('管理画面メモ');
 await det.getByLabel('メモ').blur();
-await det.getByRole('button', { name: '＋ カテゴリ' }).click();
-await det.getByLabel('新しいカテゴリ').fill('AI活用');
-await det.getByLabel('新しいカテゴリ').press('Enter');
+await det.getByLabel('新しい話題').fill('AI活用');
+await det.getByLabel('新しい話題').press('Enter');
 await mg.waitForTimeout(700);
 db = await dump();
 let s1 = db.scraps.find((x) => x.title === 'テスト記事');
@@ -368,8 +394,8 @@ check('管理: 完全削除', db.scraps.length === cnt - 1 && !db.scraps.some((x
 await showView('active');
 
 // カテゴリ管理
-await mg.locator('.m-nav').getByRole('button', { name: 'カテゴリ' }).click();
-await mg.getByLabel('新しいカテゴリ').fill('二つ目');
+await mg.locator('.m-nav').getByRole('button', { name: '分類を管理' }).click();
+await mg.getByLabel('新しい話題').fill('二つ目');
 await mg.getByRole('button', { name: '追加' }).click();
 await mg.waitForTimeout(500);
 body = await mg.locator('.m-main').innerText();
@@ -407,12 +433,15 @@ const sp = await openUi('sidepanel.html', 400, 700);
 body = await sp.locator('body').innerText();
 check('サイドパネル: 一覧表示・保存ボタンなし', body.includes('テスト記事') && !body.includes('このページをスクラップ'));
 await sp.screenshot({ path: path.join(OUT, 'p2-sidepanel.png') });
+await sp.locator('.search').fill('テスト記事');
 await sp.getByText('テスト記事').first().click();
 await sp.waitForTimeout(500);
-check('サイドパネル: 項目クリックで詳細', await sp.getByLabel('メモ').isVisible());
+await sp.getByRole('tab', { name: '整理' }).click();
+check('サイドパネル: 項目クリックで詳細', await sp.getByLabel('メモ', { exact: true }).isVisible());
 await sp.getByRole('button', { name: '戻る' }).click();
 await sp.waitForTimeout(400);
 check('サイドパネル: 戻っても見出しを出さない（Chromeが出す）・検索欄は1つ', (await sp.locator('.popup-head').count()) === 0 && (await sp.locator('input[type=search]').count()) === 1);
+check('詳細から戻っても検索条件を保持', await sp.locator('.search').inputValue() === 'テスト記事');
 await sp.screenshot({ path: path.join(OUT, 'p9-sidepanel.png') });
 
 // ポップアップ→詳細（sidePanel.open が使えない環境ではフォールバックで管理タブ）
@@ -441,6 +470,7 @@ const cm = await ctx.newPage();
 await cm.setViewportSize({ width: 1400, height: 900 });
 await cm.goto(`chrome-extension://${extId}/manager.html`);
 await cm.waitForTimeout(600);
+await cm.locator('.view-options').click();
 await cm.getByRole('button', { name: 'カード', exact: true }).click();
 await cm.waitForTimeout(300);
 const colsOf = () => cm.locator('.rows.grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
@@ -454,6 +484,7 @@ await cm.screenshot({ path: path.join(OUT, 'p6-columns.png') });
 await cm.reload();
 await cm.waitForTimeout(500);
 check('カード: 列数が記憶される', (await colsOf()) === 3);
+await cm.locator('.view-options').click();
 await cm.getByRole('button', { name: 'コンパクト', exact: true }).click();
 await cm.waitForTimeout(300);
 check('コンパクト時は列ボタンが出ない', (await cm.getByRole('combobox', { name: '列' }).count()) === 0);
@@ -509,7 +540,13 @@ await cm.reload();
 await cm.waitForSelector('.rows .row');
 check('ページ送り: 1件ずつ表示される', (await cm.locator('.rows .row').count()) === 1);
 check('ページ送り: ページ番号が出る', (await cm.locator('.pager .pager-num').count()) >= 2);
+await cm.locator('.bulk-check').check();
 await cm.locator('.pager .pager-num').nth(1).click();
+await cm.locator('.bulk-check').check();
+check('複数ページの選択を維持', (await cm.locator('.bulk-count').innerText()).includes('2件'));
+await cm.locator('.bulk-check').uncheck();
+check('今のページだけ選択解除', (await cm.locator('.bulk-count').innerText()).includes('1件'));
+await cm.getByRole('button', { name: '選択解除' }).click();
 check('ページ送り: 2ページ目に移れる', (await cm.locator('.pager .pager-num.on').innerText()) === '2');
 await cm.screenshot({ path: path.join(OUT, 'p14-pager.png') });
 await ext.evaluate(async () => {
@@ -519,7 +556,7 @@ await ext.evaluate(async () => {
 await cm.reload();
 await cm.waitForSelector('.rows .row');
 check('ページ送り: 既定は50件で、1ページに収まるときは出さない', (await cm.locator('.pager').count()) === 0);
-check('操作バー: 何も選んでいなくても常に出ている', (await cm.locator('.bulkbar.idle').count()) === 1 && (await cm.locator('.bulkbar').getByRole('button', { name: 'ピン留め', exact: true }).isDisabled()));
+check('操作バー: 未選択時は一括操作を隠す', (await cm.locator('.bulkbar.idle').count()) === 1 && (await cm.locator('.bulkbar').getByRole('button', { name: 'ピン留め', exact: true }).isHidden()));
 
 // 一括: ピン留め・星
 await cm.getByRole('button', { name: '表示中をすべて選択' }).click();

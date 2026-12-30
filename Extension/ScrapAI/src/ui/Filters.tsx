@@ -177,7 +177,7 @@ export function ActiveFilters({ params, onChange, categories, hide = [] }: {
       {chips.length > 1 && (
         <button
           class="link"
-          onClick={() => onChange({ ...DEFAULT_PARAMS, q: params.q, sort: params.sort, pinnedFirst: params.pinnedFirst })}
+          onClick={() => onChange({ ...DEFAULT_PARAMS, view: hide.includes('view') ? params.view : DEFAULT_PARAMS.view, q: params.q, sort: params.sort, pinnedFirst: params.pinnedFirst })}
         >
           {t('filterReset')}
         </button>

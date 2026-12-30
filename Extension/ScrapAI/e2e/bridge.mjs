@@ -238,7 +238,7 @@ const cls = await ext.evaluate((id) => new Promise((resolve) => {
   };
 }), out2.scrapId);
 const topicCat = cls.cats.find((c) => c.name === 'テスト話題');
-check('分類: 種類と話題を付ける（話題はAIの印付きのカテゴリ）', cls.scrap.genre === 'explainer' && cls.scrap.genreBy === 'ai' && !!topicCat?.ai && cls.scrap.categoryIds.includes(topicCat.id), JSON.stringify({ g: cls.scrap.genre, c: cls.scrap.categoryIds }));
+check('分類: 種類を付け、新規の話題は候補として保つ', cls.scrap.genre === 'explainer' && cls.scrap.genreBy === 'ai' && !topicCat && cls.scrap.aiTopics.includes('テスト話題') && !cls.scrap.categoryIds.length, JSON.stringify({ g: cls.scrap.genre, c: cls.scrap.categoryIds }));
 
 // 失敗: 入力欄のないページでは、失敗と記録してタブを残す（手前に出す）
 await ext.evaluate((u) => chrome.storage.local.set({ settings: { locale: 'ja', articleMaxChars: 3000, aiButtonService: 'bad', aiButtonTemplateId: 'builtin-summary', aiTemporaryChat: false,

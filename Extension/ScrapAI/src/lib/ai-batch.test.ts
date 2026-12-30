@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const session = new Map<string, unknown>();
 vi.mock('wxt/browser', () => ({
   browser: {
+    i18n: { getUILanguage: () => 'ja' },
     storage: {
       session: {
         get: async (k: string) => (session.has(k) ? { [k]: structuredClone(session.get(k)) } : {}),
@@ -16,7 +17,7 @@ vi.mock('wxt/browser', () => ({
 }));
 
 const { batchItemEnded, getBatch, stalledJob, startBatch, stopBatch, clearBatch, pickTargets } = await import('./ai-batch');
-const { getJobs } = await import('./ai-run');
+const { getJobs, setJob } = await import('./ai-run');
 const { addAiAnswer } = await import('./ai-db');
 const { db } = await import('./db');
 const { saveFromPage } = await import('./save');
@@ -43,6 +44,30 @@ describe('一括AI', () => {
   beforeEach(async () => {
     session.clear();
     for (const t of db.tables) await t.clear();
+  });
+
+  it('詳細からの依頼は確認した文面だけを使い、除外した資料を足さない', async () => {
+    const { promptFor } = await import('./ai-run');
+    const id = await save(1);
+    const preview = '表示した部分のみ';
+    const result = await promptFor(id, DEFAULT_SETTINGS, 'builtin-summary', preview);
+    expect(result?.prompt).toBe(preview);
+    expect((await promptFor(id, DEFAULT_SETTINGS, 'builtin-summary'))?.prompt).toContain('https://ex.com/1');
+  });
+
+  it('完了と重なった定期連絡で処理中に戻らず、別の項目も消えない', async () => {
+    await setJob('a', { state: 'running', tabId: 7 });
+    await Promise.all([
+      setJob('a', { state: 'done' }),
+      setJob('b', { state: 'queued' }),
+      setJob('a', { state: 'running', tabId: 7 }, 'heartbeat'),
+    ]);
+    const jobs = await getJobs();
+    expect(jobs.a?.state).toBe('done');
+    expect(jobs.b?.state).toBe('queued');
+    await setJob('a', { state: 'running', tabId: 8 });
+    await setJob('a', { state: 'running', tabId: 7 }, 'heartbeat');
+    expect((await getJobs()).a?.tabId).toBe(8);
   });
 
   it('1件ずつ順に実行し、終わりの知らせで次へ。最後に締めくくる', async () => {

@@ -70,7 +70,7 @@ const answer = (genre: string, topics: string) => `## 見出し\nx\n## 要点\n-
 describe('分類: 項目への反映', () => {
   beforeEach(async () => { for (const t of db.tables) await t.clear(); });
 
-  it('カテゴリのない項目に話題を付ける（同じ名前は使い回し、ないものはAIの印付きで作る）', async () => {
+  it('カテゴリのない項目に話題を付ける（同じ名前は使い回し、新規は候補に留める）', async () => {
     const rag = await createCategory('rag');
     const id = await scrap();
     await addAiAnswer({ scrapId: id, raw: answer('解説', 'ＲＡＧ, ベクトル検索') });
@@ -79,9 +79,10 @@ describe('分類: 項目への反映', () => {
     expect(s.genreBy).toBe('ai');
     expect(s.aiTopics).toEqual(['ＲＡＧ', 'ベクトル検索']);
     const cats = await db.categories.toArray();
-    expect(cats.length).toBe(2);
-    expect(s.categoryIds[0]).toBe(rag.id);
-    expect(cats.find((c) => c.name === 'ベクトル検索')?.ai).toBe(true);
+    expect(cats.length).toBe(1);
+    expect(s.categoryIds).toEqual([rag.id]);
+    const { pendingTopics } = await import('./classify-db');
+    expect(pendingTopics(s, cats)).toEqual(['ベクトル検索']);
     expect(cats.find((c) => c.id === rag.id)?.ai).toBeUndefined();
   });
 

@@ -18,6 +18,11 @@ type Banner =
 export function App({ settings }: { settings: Settings }) {
   const [banner, setBanner] = useState<Banner | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null); // ポップアップの中で詳細を見る（サイドパネルは開かない）
+  const [pageTitle, setPageTitle] = useState('');
+  useEffect(() => {
+    void browser.tabs.query({ active: true, currentWindow: true })
+      .then(([tab]) => setPageTitle(tab?.title ?? ''), () => setPageTitle(''));
+  }, []);
   const saving = banner?.kind === 'saving';
 
   // 保存はボタンを押したときだけ行う。実際の処理は背景ページ（ポップアップが閉じても完了させるため）
@@ -71,53 +76,52 @@ export function App({ settings }: { settings: Settings }) {
   }
 
   // 詳細はポップアップの中に出す（サイドパネルと重ならないように）
-  if (detailId) {
-    return (
-      <main class="popup detail">
-        <DetailView
-          key={detailId}
-          scrapId={detailId}
-          closeLabel={t('back')}
-          onClose={() => setDetailId(null)}
-          onOpenOther={(id) => setDetailId(id)}
-        />
-      </main>
-    );
-  }
-
   return (
-    <main class="popup">
-      <header class="popup-head">
-        <span class="brand"><img src="/icon/32.png" width="18" height="18" alt="" />ScrapAI</span>
-        <span class="spacer" />
-        <button class="icon-btn" aria-label={t('openSidePanel')} title={t('openSidePanel')} onClick={() => openInSidePanel()}>
-          <Icon name="panel" />
-        </button>
-        <button class="icon-btn" aria-label={t('openManager')} title={t('openManager')} onClick={() => openManager()}>
-          <Icon name="manager" />
-        </button>
-      </header>
-      <button class="primary save-btn" disabled={saving} onClick={() => save('auto')}>
-        {saving ? t('saving') : t('saveButton')}
-      </button>
-
-      {banner && banner.kind !== 'saving' && (
-        <ResultBanner
-          banner={banner}
-          onSave={save}
-          onUndo={undo}
-          onOpen={(id) => setDetailId(id)}
-          onRetry={() => save('auto')}
-        />
+    <>
+      {detailId && (
+        <main class="popup detail">
+          <DetailView
+            key={detailId}
+            scrapId={detailId}
+            closeLabel={t('back')}
+            onClose={() => setDetailId(null)}
+            onOpenOther={(id) => setDetailId(id)}
+          />
+        </main>
       )}
+      <main class="popup capture" hidden={!!detailId}>
+        <header class="popup-head">
+          <span class="brand"><img src="/icon/32.png" width="18" height="18" alt="" />ScrapAI</span>
+          <span class="spacer" />
+          <button class="link" onClick={() => openManager(undefined, 'sites')}><Icon name="sites" size={13} /> {t('navSites')}</button>
+          <button class="icon-btn" aria-label={t('openSidePanel')} title={t('openSidePanel')} onClick={() => openInSidePanel()}>
+            <Icon name="panel" />
+          </button>
+          <button class="manager-link" aria-label={t('openManager')} title={t('openManager')} onClick={() => openManager()}>
+            <Icon name="manager" /> {t('openManager')}
+          </button>
+        </header>
+        {pageTitle && banner?.kind !== 'done' && <div class="capture-title" title={pageTitle}>{pageTitle}</div>}
+        <div class="capture-actions">
+          <button class="primary save-btn" disabled={saving} onClick={() => save('auto')}>
+            {saving ? t('saving') : t('saveButton')}
+          </button>
+          <button disabled={saving} onClick={startPicker}><Icon name="pick" size={16} /> {t('pickElement')}</button>
+        </div>
 
-      <ListBrowser settings={settings} onOpen={(id) => setDetailId(id)} />
+        {banner && banner.kind !== 'saving' && (
+          <ResultBanner
+            banner={banner}
+            onSave={save}
+            onUndo={undo}
+            onOpen={(id) => setDetailId(id)}
+            onRetry={() => save('auto')}
+          />
+        )}
 
-      <footer class="popup-foot">
-        <button class="link" onClick={startPicker}><Icon name="pick" size={13} /> {t('pickElement')}</button>
-        <button class="link" onClick={() => openManager(undefined, 'sites')}><Icon name="sites" size={13} /> {t('navSites')}</button>
-      </footer>
-    </main>
+        <ListBrowser activeId={detailId} settings={settings} onOpen={(id) => setDetailId(id)} />
+      </main>
+    </>
   );
 }
 
@@ -154,13 +158,12 @@ function ResultBanner(props: {
   const canUndo = o.kind === 'created' || o.kind === 'fragment-added';
 
   return (
-    <div class="banner" role="status">
+    <div class="banner saved" role="status">
       <p class="status"><span class="icon" aria-hidden="true">✓</span> {headline}</p>
-      <p class="sub">{o.title}</p>
+      <p class="sub result-title" title={o.title}>{o.title}</p>
       {o.extractStatus && o.extractStatus !== 'ok' && (
         <p class="sub warn"><span class="icon" aria-hidden="true">{o.extractStatus === 'partial' ? '△' : '!'}</span> {o.extractStatus === 'partial' ? t('extractPartial') : t('extractFailed')}</p>
       )}
-      {o.snapshot && o.scrapId && <SnapshotOffer outcome={o} onTaken={(id) => (o.addedSnapshotId = id)} />}
       <div class="actions">
         {o.kind === 'already-saved' && (
           <>
@@ -168,9 +171,10 @@ function ResultBanner(props: {
             <button onClick={() => props.onSave('separate')}>{t('saveSeparate')}</button>
           </>
         )}
-        {o.scrapId && <button onClick={() => props.onOpen(o.scrapId!)}>{t('openDetail')}</button>}
+        {o.scrapId && <button class="open-saved" onClick={() => props.onOpen(o.scrapId!)}>{t('openDetail')}</button>}
         {canUndo && <button onClick={() => props.onUndo(o)}>{t('undo')}</button>}
       </div>
+      {o.snapshot && o.scrapId && <SnapshotOffer outcome={o} onTaken={(id) => (o.addedSnapshotId = id)} />}
     </div>
   );
 }

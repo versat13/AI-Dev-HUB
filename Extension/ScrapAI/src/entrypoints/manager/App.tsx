@@ -71,17 +71,19 @@ export function App({ initial }: { initial: Settings }) {
     useLive(async () => {
       let active = 0;
       let archived = 0;
+      let untagged = 0;
       const byCat = new Map<string, number>();
       const byGenre = new Map<string, number>(); // 種類ごと（GENRE_NONE = 種類なし）
       await db.scraps.each((s) => {
         if (s.archivedAt != null) return void archived++;
         active++;
+        if (!s.categoryIds.length) untagged++;
         s.categoryIds.forEach((c) => byCat.set(c, (byCat.get(c) ?? 0) + 1));
         const g = s.genre || GENRE_NONE;
         byGenre.set(g, (byGenre.get(g) ?? 0) + 1);
       });
-      return { active, archived, byCat, byGenre };
-    }, []) ?? { active: 0, archived: 0, byCat: new Map<string, number>(), byGenre: new Map<string, number>() };
+      return { active, archived, untagged, byCat, byGenre };
+    }, []) ?? { active: 0, archived: 0, untagged: 0, byCat: new Map<string, number>(), byGenre: new Map<string, number>() };
   // 種類の並び: 決まった7つ（ある分だけ）→ AIが作った種類（多い順）→ 種類なし
   const genreList = [
     ...GENRES.filter((g) => counts.byGenre.has(g)),
@@ -129,20 +131,32 @@ export function App({ initial }: { initial: Settings }) {
         <h1 class="brand"><img src="/icon/32.png" width="20" height="20" alt="" />ScrapAI</h1>
         <nav class="m-nav" aria-label="ScrapAI">
           <button
-            aria-current={section === 'library' && params.view !== 'archived' ? 'page' : undefined}
+            aria-current={section === 'library' && params.view !== 'archived' && params.category !== 'none' ? 'page' : undefined}
             onClick={() => {
+              setActiveId(null);
               setSection('library');
-              changeParams({ ...params, view: 'active' });
+              changeParams({ ...params, view: 'active', category: 'any', genre: '' });
             }}
           >
             {t('navLibrary')}
             <span class="nav-count">{counts.active}</span>
           </button>
           <button
+            aria-current={section === 'library' && params.category === 'none' && params.view === 'active' ? 'page' : undefined}
+            onClick={() => {
+              setActiveId(null);
+              setSection('library');
+              changeParams({ ...DEFAULT_PARAMS, category: 'none', pinnedFirst: params.pinnedFirst, sort: params.sort });
+            }}
+          >
+            {t('noTopics')}<span class="nav-count">{counts.untagged}</span>
+          </button>
+          <button
             aria-current={section === 'library' && params.view === 'archived' ? 'page' : undefined}
             onClick={() => {
+              setActiveId(null);
               setSection('library');
-              changeParams({ ...params, view: 'archived' });
+              changeParams({ ...params, view: 'archived', category: 'any' });
             }}
           >
             {t('viewArchived')}
@@ -162,6 +176,7 @@ export function App({ initial }: { initial: Settings }) {
               current: section === 'library' && params.genre === g,
               keep: g === GENRE_NONE, // 種類なし（これから分類するもの）は「ほか」に入れない
               onClick: () => {
+                setActiveId(null);
                 setSection('library');
                 changeParams({ ...params, genre: params.genre === g ? '' : g });
               },
@@ -183,6 +198,7 @@ export function App({ initial }: { initial: Settings }) {
                 count: counts.byCat.get(c.id) ?? 0,
                 current: section === 'library' && params.category === c.id,
                 onClick: () => {
+                  setActiveId(null);
                   setSection('library');
                   changeParams({ ...params, category: params.category === c.id ? 'any' : c.id });
                 },
@@ -212,6 +228,14 @@ export function App({ initial }: { initial: Settings }) {
             selection={selection}
             toggleSelect={toggleSelect}
             clearSelection={() => setSelection(new Set())}
+            selectPage={(ids, checked) => setSelection((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) {
+                if (checked) next.add(id);
+                else next.delete(id);
+              }
+              return next;
+            })}
             selectAll={(ids) => setSelection(new Set(ids))}
             onPageSize={(pageSize) => updateSettings({ pageSize })}
             onDensity={(listStyle) => updateSettings({ listStyle })}
@@ -254,6 +278,7 @@ function Library(props: {
   selection: Set<string>;
   toggleSelect: (id: string) => void;
   clearSelection: () => void;
+  selectPage: (ids: string[], checked: boolean) => void;
   selectAll: (ids: string[]) => void;
   onPageSize: (n: number) => void;
   onDensity: (d: Settings['listStyle']) => void;
@@ -262,12 +287,16 @@ function Library(props: {
   onSnapshots: (on: boolean) => void;
 }) {
   const { selection, params } = props;
+  const [viewOpen, setViewOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [noteAsk, setNoteAsk] = useState(0); // 「この話題でノートを作る」を押した回数（操作バーのAIメニューを開く合図）
   const [page, setPage] = useState(1);
   const paged = pageSlice(props.data?.items ?? [], page, props.settings.pageSize);
   // 検索・絞り込み・並び替えを変えたら1ページ目に戻す
   useEffect(() => setPage(1), [JSON.stringify(params)]);
+  useEffect(() => {
+    document.querySelector('.m-main')?.scrollTo(0, 0);
+  }, [page, params]);
   const [sizeText, setSizeText] = useState(String(props.settings.pageSize));
   function commitSize() {
     const n = Math.floor(Number(sizeText));
@@ -280,6 +309,12 @@ function Library(props: {
 
   return (
     <>
+      <div class="library-heading">
+        <h2>{params.view === 'archived' ? t('viewArchived') : params.category === 'none' ? t('noTopics') : t('savedLibrary')}</h2>
+        <span class="count" aria-live="polite">{props.data ? t('itemCount', props.data.items.length) : ''}</span>
+        <span class="spacer" />
+        <FaceToggle value={props.settings.listFace} onChange={props.onFace} />
+      </div>
       <div class="m-toolbar">
         <SearchBox value={params.q} onInput={(q) => props.setParams({ ...params, q })} />
         <button
@@ -290,30 +325,44 @@ function Library(props: {
           <Icon name="filter" size={14} /> {t('filters')}
         </button>
         <SortSelect value={params.sort} onChange={(sort) => props.setParams({ ...params, sort })} />
-        <span class="spacer" />
-        {props.settings.listStyle !== 'compact' && (
-          <label class="columns-sel">
-            <span class="muted">{t('columnsLabel')}</span>
-            <select
-              aria-label={t('columnsLabel')}
-              value={props.settings.cardColumns}
-              onChange={(e) => props.onColumns(Number((e.target as HTMLSelectElement).value))}
-            >
-              <option value={0}>{t('columnsAuto')}</option>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div class="seg density" role="group" aria-label={t('densityLabel')}>
-          {(['compact', 'card', 'large'] as const).map((d) => (
-            <button key={d} aria-pressed={props.settings.listStyle === d} onClick={() => props.onDensity(d)}>
-              {t(d === 'compact' ? 'densityCompact' : d === 'card' ? 'densityCard' : 'densityLarge')}
-            </button>
-          ))}
-        </div>
+        <button class="toggle view-options" aria-expanded={viewOpen} onClick={() => setViewOpen(!viewOpen)}>
+          <Icon name="manager" size={14} /> {t('viewOptions')}
+        </button>
       </div>
+      {viewOpen && (
+        <div class="view-controls">
+          <button
+            class="toggle bulk-btn"
+            aria-pressed={props.settings.listSnapshots}
+            title={t('showSnapshotsTitle')}
+            onClick={() => props.onSnapshots(!props.settings.listSnapshots)}
+          >
+            <Icon name="image" size={14} /> {t('showSnapshots')}
+          </button>
+          {props.settings.listStyle !== 'compact' && (
+            <label class="columns-sel">
+              <span class="muted">{t('columnsLabel')}</span>
+              <select
+                aria-label={t('columnsLabel')}
+                value={props.settings.cardColumns}
+                onChange={(e) => props.onColumns(Number((e.target as HTMLSelectElement).value))}
+              >
+                <option value={0}>{t('columnsAuto')}</option>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div class="seg density" role="group" aria-label={t('densityLabel')}>
+            {(['compact', 'card', 'large'] as const).map((d) => (
+              <button key={d} aria-pressed={props.settings.listStyle === d} onClick={() => props.onDensity(d)}>
+                {t(d === 'compact' ? 'densityCompact' : d === 'card' ? 'densityCard' : 'densityLarge')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {filtersOpen && (
         <div class="filter-pop">
           <FilterPanel
@@ -326,8 +375,7 @@ function Library(props: {
         </div>
       )}
       <div class="list-head">
-        <span class="count" aria-live="polite">{props.data ? t('itemCount', props.data.items.length) : ''}</span>
-        <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view', 'category', 'genre']} />
+        <ActiveFilters params={params} onChange={props.setParams} categories={props.categories} hide={['view']} />
         {/* 話題（カテゴリ）で絞っているとき: 表示中をすべて選んで、まとめてノートを作るメニューを開く */}
         {params.category !== 'any' && params.category !== 'none' && (props.data?.items.length ?? 0) >= 2 && (
           <button
@@ -340,16 +388,6 @@ function Library(props: {
             {t('noteFromTopic')}
           </button>
         )}
-        <span class="spacer" />
-        <button
-          class="toggle bulk-btn"
-          aria-pressed={props.settings.listSnapshots}
-          title={t('showSnapshotsTitle')}
-          onClick={() => props.onSnapshots(!props.settings.listSnapshots)}
-        >
-          <Icon name="image" size={14} /> {t('showSnapshots')}
-        </button>
-        <FaceToggle value={props.settings.listFace} onChange={(listFace) => props.onFace(listFace)} />
       </div>
 
       <BulkBar
@@ -359,7 +397,7 @@ function Library(props: {
         categories={props.categories}
         view={params.view}
         activeId={props.activeId}
-        onSelectPage={() => props.selectAll(paged.items.map((s) => s.id))}
+        onSelectPage={(checked) => props.selectPage(paged.items.map((s) => s.id), checked)}
         onClear={props.clearSelection}
         onActiveGone={() => props.setActiveId(null)}
         onOpen={(id) => props.setActiveId(id)}
@@ -368,6 +406,7 @@ function Library(props: {
       <BatchStatus />
 
       <ScrapList
+        onReset={props.setParams}
         data={props.data && { ...props.data, items: paged.items }}
         params={params}
         categories={props.categories}
@@ -416,6 +455,8 @@ function CategoryManager({ categories }: { categories: Category[] }) {
   return (
     <section>
       <h2>{t('navCategories')}</h2>
+      <p class="help">{t('topicPrinciple')}</p>
+      <h3>{t('categories')}</h3>
       <form
         class="inline-form"
         onSubmit={async (e) => {

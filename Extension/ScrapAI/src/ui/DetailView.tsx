@@ -25,11 +25,8 @@ import { useCategories, useLive } from './hooks';
 import { copyMarkdown } from './md-export';
 import { copyText } from './clipboard';
 import { GENRES, genreLabel, isGenreKey } from '@/lib/classify';
-import { addTopic, pendingTopics, setGenre } from '@/lib/classify-db';
+import { addTopic, pendingTopics, setGenre, topicKey } from '@/lib/classify-db';
 import { getSettings } from '@/lib/settings';
-
-// 詳細のタブは項目を切り替えても保つ（同じ画面を開いている間だけ）
-let lastTab: 'body' | 'ai' = 'body';
 
 /** 項目の詳細: タイトル・評価・ピン・カテゴリ・メモ・断片・アーカイブ操作 */
 export function DetailView(props: {
@@ -45,12 +42,13 @@ export function DetailView(props: {
   const answers = useLive(() => listAiAnswers(scrapId), [scrapId]) ?? [];
   const latest = primaryAnswer(answers); // 要点のある最新の回答（作るレシピの結果では置き換えない）
   const isNote = scrap?.kind === 'note';
-  const few = categories.length <= 6; // カテゴリが少ないうちは全部を並べて押すだけで付け外し
+  const suggestions = scrap ? pendingTopics(scrap, categories) : [];
 
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
   const [newCat, setNewCat] = useState('');
-  const [addingCat, setAddingCat] = useState(false);
+  const [aiVisited, setAiVisited] = useState(false);
+  const tabs = useRef<HTMLDivElement>(null);
   // 本文の翻訳（表示だけ。保存しない）
   const [trFrags, setTrFrags] = useState<Map<string, string> | null>(null);
   const [trBusy, setTrBusy] = useState(false);
@@ -61,10 +59,11 @@ export function DetailView(props: {
     const h = setTimeout(() => setMenuNote(''), 4000);
     return () => clearTimeout(h);
   }, [menuNote]);
-  const [tab, setTab] = useState<'body' | 'ai'>(lastTab);
-  const chooseTab = (v: 'body' | 'ai') => {
-    lastTab = v;
+  const [tab, setTab] = useState<'body' | 'organize' | 'ai'>('body');
+  const chooseTab = (v: typeof tab) => {
+    if (v === 'ai') setAiVisited(true);
     setTab(v);
+    if (tabs.current && tabs.current.getBoundingClientRect().top <= 1) tabs.current.scrollIntoView({ block: 'start' });
   };
   const loadedFor = useRef<string | null>(null);
   const memoTimer = useRef<number | undefined>(undefined);
@@ -131,7 +130,7 @@ export function DetailView(props: {
   async function addCategory() {
     const name = newCat.trim();
     if (!name) return;
-    const c = await createCategory(name);
+    const c = categories.find((x) => topicKey(x.name) === topicKey(name)) ?? await createCategory(name);
     await setCategoryOn([scrapId], c.id, true);
     setNewCat('');
   }
@@ -253,88 +252,84 @@ export function DetailView(props: {
           {archived && <span class="badge">{t('archivedBadge')}</span>}
         </p>
 
-        <div class="detail-tags">
-          {!isNote && <GenreSelect scrap={scrap} />}
-          <div class="rating" role="group" aria-label={t('rating')}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                class="star"
-                aria-label={t('starLabel', n)}
-                aria-pressed={(scrap.stars ?? 0) >= n}
-                onClick={() => updateScrap(scrapId, { stars: scrap.stars === n ? null : n })}
-              >
-                {(scrap.stars ?? 0) >= n ? '★' : '☆'}
-              </button>
-            ))}
-          </div>
-          {/* カテゴリは押すだけで付け外しできる。数が多いときは、付いているものだけ並べ、残りは「＋カテゴリ」から選ぶ */}
-          {categories.filter((c) => few || scrap.categoryIds.includes(c.id)).map((c) => {
-            const on = scrap.categoryIds.includes(c.id);
-            return (
-              <button
-                key={c.id}
-                class="chip toggle-chip"
-                aria-pressed={on}
-                onClick={() => setCategoryOn([scrapId], c.id, !on)}
-              >
-                {on ? '✓ ' : ''}{c.name}
-              </button>
-            );
-          })}
-          {/* AIの話題案（手でカテゴリを付けていた項目では自動で付けないので、押して付ける） */}
-          {pendingTopics(scrap, categories).map((name) => (
-            <button key={name} class="chip suggest-chip" title={t('topicSuggest')} onClick={() => addTopic(scrapId, name)}>
-              + {name}
-            </button>
-          ))}
-          {addingCat ? (
-            <form
-              class="inline-form cat-add"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void addCategory().then(() => setAddingCat(false));
-              }}
-            >
-              <input
-                value={newCat}
-                placeholder={t('newCategory')}
-                aria-label={t('newCategory')}
-                autoFocus
-                onInput={(e) => setNewCat((e.target as HTMLInputElement).value)}
-                onKeyDown={(e) => e.key === 'Escape' && setAddingCat(false)}
-              />
-              <button type="submit" disabled={!newCat.trim()}>{t('addCategory')}</button>
-              {!few && (
-                <span class="cat-pick" role="group" aria-label={t('categories')}>
-                  {categories
-                    .filter((c) => !scrap.categoryIds.includes(c.id) && c.name.toLowerCase().includes(newCat.trim().toLowerCase()))
-                    .slice(0, 12)
-                    .map((c) => (
-                      <button key={c.id} type="button" class="chip toggle-chip" aria-pressed={false} onClick={() => setCategoryOn([scrapId], c.id, true)}>
-                        {c.name}
-                      </button>
-                    ))}
-                </span>
-              )}
-            </form>
-          ) : (
-            <button class="link" onClick={() => setAddingCat(true)}>{t('addCategoryShort')}</button>
-          )}
-        </div>
-
-        <textarea
-          class="memo"
-          rows={memo ? 3 : 1}
-          value={memo}
-          placeholder={t('memoPlaceholder')}
-          aria-label={t('memo')}
-          onInput={(e) => onMemoInput((e.target as HTMLTextAreaElement).value)}
-          onBlur={flushMemo}
-        />
       </header>
+      <div ref={tabs} class="tabs" role="tablist" aria-label={t('detailTabs')}>
+        <button role="tab" aria-selected={tab === 'body'} onClick={() => chooseTab('body')}>
+          {isNote ? t('noteTab') : t('tabBody')} <span class="tab-count">{isNote ? scrap.sourceIds?.length ?? 0 : frags.length}</span>
+        </button>
+        <button role="tab" aria-selected={tab === 'organize'} onClick={() => chooseTab('organize')}>
+          {t('organize')} {suggestions.length > 0 && <span class="suggest-count">{suggestions.length}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === 'ai'} onClick={() => chooseTab('ai')}>
+          ✦ AI <span class="tab-count">{scrap.aiAnswerCount}</span>
+        </button>
+      </div>
 
-      {!isNote && latest && latest.parseStatus !== 'failed' && (
+      {tab === 'organize' && (
+        <section class="organize" role="tabpanel">
+          <div class="organize-line">
+            {!isNote && <div><h3>{t('oneGenre')}</h3><GenreSelect scrap={scrap} />
+              {scrap.genreBy === 'ai' && <button class="link" onClick={() => setGenre([scrapId], scrap.genre!)}>{t('keepGenre')}</button>}
+            </div>}
+            <div><h3>{t('rating')}</h3>
+              <div class="rating" role="group" aria-label={t('rating')}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    class="star"
+                    aria-label={t('starLabel', n)}
+                    aria-pressed={(scrap.stars ?? 0) >= n}
+                    onClick={() => updateScrap(scrapId, { stars: scrap.stars === n ? null : n })}
+                  >
+                    {(scrap.stars ?? 0) >= n ? '★' : '☆'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div class="detail-tags">
+            <h3>{t('manyTopics')}</h3>
+            <form class="topic-search" onSubmit={(e) => { e.preventDefault(); void addCategory(); }}>
+              <input type="search" value={newCat} placeholder={t('topicSearch')} aria-label={t('newCategory')}
+                onInput={(e) => setNewCat(e.currentTarget.value)} />
+              <button disabled={!newCat.trim()}>{t('addCategory')}</button>
+            </form>
+            <div class="topic-options">
+              {categories.filter((c) => scrap.categoryIds.includes(c.id) || topicKey(c.name).includes(topicKey(newCat)))
+                .sort((a, b) => Number(scrap.categoryIds.includes(b.id)) - Number(scrap.categoryIds.includes(a.id)))
+                .map((c) => {
+                  const on = scrap.categoryIds.includes(c.id);
+                  return <button key={c.id} class="chip toggle-chip" aria-pressed={on}
+                    onClick={() => setCategoryOn([scrapId], c.id, !on)}>{on ? '✓ ' : '+ '}{c.name}</button>;
+                })}
+            </div>
+          </div>
+          {suggestions.length > 0 && <div class="topic-proposals">
+            <h3>{t('topicProposals')}</h3>
+            {suggestions.map((name) => <button key={name} class="chip suggest-chip" onClick={() => addTopic(scrapId, name)}>+ {name}</button>)}
+            <button class="link" onClick={() => updateScrap(scrapId, { aiTopics: [] })}>{t('dismissTopics')}</button>
+          </div>}
+          <h3>{t('memo')}</h3>
+          <textarea
+            class="memo"
+            rows={5}
+            value={memo}
+            placeholder={t('memoPlaceholder')}
+            aria-label={t('memo')}
+            onInput={(e) => onMemoInput((e.target as HTMLTextAreaElement).value)}
+            onBlur={flushMemo}
+          />
+        </section>
+      )}
+      {tab === 'body' && (memo || scrap.genre || scrap.categoryIds.length > 0) && (
+        <button class="reading-context" onClick={() => chooseTab('organize')}>
+          {scrap.genre && <strong>{genreLabel(scrap.genre, getLocale())}</strong>}
+          {categories.filter((c) => scrap.categoryIds.includes(c.id)).map((c) => <span key={c.id}>#{c.name}</span>)}
+          {memo && <span class="memo-preview">{memo}</span>}
+        </button>
+      )}
+
+      {tab === 'body' && !isNote && latest && latest.parseStatus !== 'failed' && (
         <section class="ai-summary-box" aria-label={t('aiSummaryBox')}>
           <h4>
             <span class="ai-mark">✦ {t('aiSummaryBox')}</span>
@@ -347,15 +342,6 @@ export function DetailView(props: {
           <pre class="frag-text">{latest.sections.find((x) => x.key === 'summary')?.body ?? answerExcerpt(latest)}</pre>
         </section>
       )}
-
-      <div class="tabs" role="tablist" aria-label={t('detailTabs')}>
-        <button role="tab" aria-selected={tab === 'body'} onClick={() => chooseTab('body')}>
-          {isNote ? t('noteTab') : t('tabBody')} <span class="tab-count">{isNote ? scrap.sourceIds?.length ?? 0 : frags.length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'ai'} onClick={() => chooseTab('ai')}>
-          ✦ AI <span class="tab-count">{scrap.aiAnswerCount}</span>
-        </button>
-      </div>
 
       {tab === 'body' && isNote && (
         <div role="tabpanel">
@@ -405,8 +391,8 @@ export function DetailView(props: {
         </div>
       )}
 
-      {tab === 'ai' && (
-        <div role="tabpanel">
+      {aiVisited && (
+        <div role="tabpanel" hidden={tab !== 'ai'}>
           <AiPanel scrap={scrap} frags={frags} />
         </div>
       )}
