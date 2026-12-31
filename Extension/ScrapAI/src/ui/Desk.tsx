@@ -54,8 +54,10 @@ export function Desk(p: Props) {
     incoming={p.incoming} back={()=>p.go('books')} />;
   const isReview = p.mode==='review';
   const home = p.mode==='home';
+  const terms=home ? [] : searchTerms(q);
   const list = books.filter(s=>(home ? !s.book?.finished : !draft || !s.book?.finished)
-    && (home || searchTerms(q).every(w=>normalizeSearch(s.title+' '+s.book?.body+' '+s.book?.refs.map(r=>r.title).join(' ')).includes(w))));
+    && terms.every(w=>normalizeSearch(s.title+' '+s.book?.body).includes(w) ||
+      s.book?.refs.some(r=>normalizeSearch(r.title+' '+r.url+' '+r.text).includes(w))));
   const row = (s:Scrap) => <button key={s.id} class="folio" onClick={()=>p.go('books',s.id,p.incoming)}>
     <span>{s.pinned?'★ ':''}{t(s.book?.finished?'bComplete':'bDraft')} · {new Date(s.updatedAt).toLocaleDateString(getLocale())}</span>
     <strong>{s.title}</strong><small>{s.excerpt.replace(/^(?:#+|>|-) +/gm,'') || s.book?.refs[0]?.title || t('bBlank')}</small>
@@ -97,8 +99,10 @@ export function Desk(p: Props) {
         </label>)}
       </> : <>
         {p.incoming.length>0 && <p class="week">{t('bDest',p.incoming.length)}</p>}
-        <div class="desk-tools"><input type="search" placeholder={t('bSearch')} value={q} onInput={e=>setQ(e.currentTarget.value)}/>
-          <label><input type="checkbox" checked={draft} onChange={()=>setDraft(!draft)}/> {t('bDraftOnly')}</label></div>
+        <div class="desk-tools"><input type="search" placeholder={getLocale()==='ja'?'ページ・出典本文・URLを検索':'Search pages, sources and URLs'} value={q} onInput={e=>setQ(e.currentTarget.value)}/>
+          <label><input type="checkbox" checked={draft} onChange={()=>setDraft(!draft)}/> {t('bDraftOnly')}</label>
+          <span role="status">{list.length} / {books.length}</span>
+          {(q||draft) && <button onClick={()=>{setQ('');setDraft(false);}}>{getLocale()==='ja'?'絞り込み解除':'Clear filters'}</button>}</div>
         <div class="folios">{list.map(row)}</div>
         {!list.length && <p>{t(books.length?'bNoMatch':'bStartHelp')}</p>}
         {!p.incoming.length && all.some(s=>s.kind && !s.book && !s.archivedAt) && <details><summary>{t('bOld')}</summary>

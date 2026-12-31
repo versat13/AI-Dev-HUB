@@ -55,3 +55,17 @@ it('送っていない資料、消えた出典、出典のない行を区別す�
   expect(auditCitations('訂正 [4][7]。\n調査 [9]。\n未確認\n別資料 [8]。',[4,7,9],[4,7,8]))
     .toEqual({cited:[4,7,9,8],unsupported:[9,8],uncited:1});
 });
+
+it('節約時に各出典を均等に制限し、送信範囲と引用番号を維持する',()=>{
+  const refs=[2,7,11].map(num=>({id:String(num),num,title:'資料',url:'private',text:'あ'.repeat(2000)+'末尾',clipped:false}));
+  const short=bookPrompt(refs,'要約',true,true);
+  expect(short.limit).toBe(2000);
+  expect(short.partial).toBe(3);
+  expect(short.prompt).not.toMatch(/末尾|private/);
+  expect(short.prompt).toContain('"source": "[11]"');
+  expect(bookPrompt(refs,'要約',true).prompt).toContain('末尾');
+});
+
+it('小見出しだけを未引用判定から外す',()=>{
+  expect(auditCitations('### 題材\n根拠[2]\n#推測',[2],[2]).uncited).toBe(1);
+});

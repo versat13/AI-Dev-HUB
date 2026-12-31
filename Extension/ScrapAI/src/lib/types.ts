@@ -66,7 +66,7 @@ export interface Fragment {
 export type AiParseStatus = 'ok' | 'partial' | 'failed';
 
 export interface AiAnswer {
-  sourceNumbers?: number[];
+  sourceLimit?: number; sourceNumbers?: number[];
   id: string;
   scrapId: string;
   fragmentIds?: string[];

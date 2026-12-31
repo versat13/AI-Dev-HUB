@@ -64,3 +64,10 @@
 .workbench .proposal textarea {background:var(--accent-soft);padding:12px;line-height:1.65}
 .editor .desk-tools button {white-space:normal}
 @media(max-width:600px){.workspace .m-nav{flex-direction:row}}
+
+.reading {max-width:42em;margin-inline:auto;overflow-wrap:anywhere}
+.reading h2 {margin:1.6em 0 .5em;line-height:1.45;text-wrap:balance}
+.reading .citation {padding:.15em .25em;border-radius:4px;background:var(--accent-soft)}
+.book-ai .recovery {padding:12px;background:var(--accent-soft);border-radius:8px}
+.book-ai .proposal {scroll-margin-top:58px}
+.book-ai .send-book {display:block;width:100%}

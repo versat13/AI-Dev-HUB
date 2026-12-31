@@ -22,7 +22,7 @@ function Reading({body,refs}:{body:string;refs:Reference[]}) {
     }}>{x}</a>;
   });
   return <article class="reading">{body.split('\n').map(line=>{
-    if (/^#{1,4} /.test(line)) return <h2>{line.replace(/^#+ /,'')}</h2>;
+    if (/^#{1,4} /.test(line)) return <h2>{inline(line.replace(/^#+ /,''))}</h2>;
     if (/^>/.test(line)) return <blockquote>{inline(line.slice(1))}</blockquote>;
     if (/^- \[[ xX]\] /.test(line)) return <div>{line[3]===' '?'☐':'☑'} {inline(line.slice(6))}</div>;
     if (/^[-*] /.test(line)) return <div>• {inline(line.slice(2))}</div>;
@@ -108,6 +108,12 @@ export function BookEditor({row,incoming,settings,articles,back}:Props) {
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),5000);
   }
+  function finishProposal(body:string) {
+    if (state.current.book.body.trim() || !state.current.title.trim() || pending || adding) return;
+    update({body,finished:Date.now()});
+    const s=state.current, seq=s.seq;
+    void s.queue.then(()=>{if(!s.blocked && seq===s.seq)setEdit(false);});
+  }
   function append(text:string) {
     const old=state.current.book.body.trimEnd();
     update({body:(old?old+'\n\n':'')+text});
@@ -123,7 +129,8 @@ export function BookEditor({row,incoming,settings,articles,back}:Props) {
     const chosen=sel && el.contains(sel.anchorNode) && el.contains(sel.focusNode) ? sel.toString() : '';
     append((chosen || r.text.slice(0,220)).split('\n').map(l=>'> '+l).join('\n')+' ['+r.num+']');
   }
-  const candidates=articles.filter(s=>!book.refs.some(r=>r.id===s.id) && normalizeSearch(s.title+' '+s.domain+' '+s.excerpt).includes(normalizeSearch(search)));
+  const keywords=normalizeSearch(search).split(/\s+/).filter(Boolean);
+  const candidates=articles.filter(s=>!book.refs.some(r=>r.id===s.id) && keywords.every(k=>normalizeSearch([s.title,s.domain,s.excerpt,s.memo,s.url].join(' ')).includes(k)));
   const missing=[...new Set([...book.body.matchAll(/\[(\d+)\]/g)].map(m=>Number(m[1])).filter(n=>!book.refs.some(r=>r.num===n)))];
   return <div class="desk editor">
     <header class="desk-tools">
@@ -174,7 +181,7 @@ export function BookEditor({row,incoming,settings,articles,back}:Props) {
               <button class="link" disabled={adding} onClick={()=>{if(confirm(t('bRemoveAsk')))update({refs:book.refs.filter(x=>x.id!==r.id)});}}>{t('bRemove')}</button>
             </div></section>)}
         </div>
-        <div hidden={tool!=='ai'}><BookAi id={row.id} refs={book.refs} settings={settings} append={append} locked={pending || adding}/></div>
+        <div hidden={tool!=='ai'}><BookAi id={row.id} refs={book.refs} settings={settings} append={append} finish={!book.body.trim() && title.trim() ? finishProposal : undefined} locked={pending || adding}/></div>
       </aside>
     </div>
   </div>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AI_SERVICES, getServices } from './ai';
-import { callGemini, geminiKeyLooksWrong, listGeminiModels } from './ai-run';
+import { otherModels, callGemini, geminiKeyLooksWrong, listGeminiModels } from './ai-run';
 
 const reply = (body: unknown, ok = true, status = 200) => (async () => ({ ok, status, json: async () => body }) as Response) as unknown as typeof fetch;
 
@@ -85,4 +85,13 @@ describe('AIサービスの設定', () => {
     expect(list.map((s) => s.id)).toEqual(['chatgpt', 'claude', 'gemini', 'grok', 'perplexity', 'custom-1']);
     expect(list.find((s) => s.id === 'chatgpt')!.name).toBe('GPT');
   });
+});
+
+it('候補は現在のモデル、画像、音声、重複を除く',()=>{
+  expect(otherModels(['gemini-a','gemini-b','gemini-b','gemini-b-tts','gemini-b-image','other'],'models/gemini-a')).toEqual(['gemini-b']);
+});
+it('壊れた応答は本文を露出せず再送しない',async()=>{
+  let calls=0;
+  await expect(callGemini('p','m','k',async()=>{calls++;return new Response('private');})).rejects.toThrow(/^api-network$/);
+  expect(calls).toBe(1);
 });

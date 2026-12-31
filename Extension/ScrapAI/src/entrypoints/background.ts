@@ -37,7 +37,7 @@ interface AiOpenMessage {
   bridge: Record<string, unknown>; // aibridge.content.ts の BridgeCfg
 }
 interface AiAnswerMessage {
-  sourceNumbers?: number[];
+  sourceLimit?: number; sourceNumbers?: number[];
   type: 'ai-answer';
   scrapId: string;
   raw: string;
@@ -47,9 +47,9 @@ interface AiAnswerMessage {
   auto?: boolean; // AIボタンの自動取り込み
 }
 interface AiRunMessage {
-  sourceNumbers?: number[];
+  sourceLimit?: number; sourceNumbers?: number[];
   includeMemo?: boolean;
-  reviewedPrompt?: string;
+  modelOverride?: string; reviewedPrompt?: string;
   fragmentIds?: string[];
   type: 'ai-run';
   scrapId: string;
@@ -289,7 +289,7 @@ async function handleAiAnswer(msg: AiAnswerMessage, tabId?: number): Promise<{ o
       raw: msg.raw,
       service: msg.service,
       templateId: msg.templateId,
-      sourceNumbers: msg.sourceNumbers,
+      sourceLimit: msg.sourceLimit, sourceNumbers: msg.sourceNumbers,
       expected: msg.expected,
       applyToScrap: settings.aiApplyHeadline,
     });
@@ -329,14 +329,15 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
     if (serviceId === GEMINI_API) {
       const key = await getGeminiKey();
       if (!key) return await fail('no-key');
-      const raw = await callGemini(built.prompt, settings.geminiModel, key);
+      const model = target?.book && msg.modelOverride ? msg.modelOverride : settings.geminiModel;
+      const raw = await callGemini(built.prompt, model, key);
       await addAiAnswer({
         scrapId: msg.scrapId,
         raw,
         service: GEMINI_API,
         fragmentIds: msg.fragmentIds,
         templateId: built.tpl.id,
-        sourceNumbers: msg.sourceNumbers,
+        sourceLimit: msg.sourceLimit, sourceNumbers: msg.sourceNumbers,
         expected: built.tpl.sections,
         applyToScrap: settings.aiApplyHeadline,
       });
@@ -362,7 +363,7 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
         scrapId: msg.scrapId,
         service: svc.id,
         templateId: built.tpl.id,
-        sourceNumbers: msg.sourceNumbers,
+        sourceLimit: msg.sourceLimit, sourceNumbers: msg.sourceNumbers,
         expected: built.tpl.sections,
         sel: { composer: svc.composerSel, send: svc.sendSel, answer: svc.answerSel },
         labels: {

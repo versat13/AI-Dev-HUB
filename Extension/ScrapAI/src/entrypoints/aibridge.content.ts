@@ -6,7 +6,7 @@ import { matchesPrompt, fillComposer, findAnswer, findComposer, findSend } from 
 // 取り込んだ回答は背景ページに送って保存する。ページの他の内容は読まない。
 
 interface BridgeCfg {
-  sourceNumbers?: number[];
+  sourceLimit?: number; sourceNumbers?: number[];
   prompt: string;
   autoSend: boolean;
   scrapId: string;
@@ -82,7 +82,7 @@ export default defineContentScript({
         raw,
         service: cfg.service,
         templateId: cfg.templateId,
-        sourceNumbers: cfg.sourceNumbers, expected: cfg.expected,
+        sourceLimit: cfg.sourceLimit, sourceNumbers: cfg.sourceNumbers, expected: cfg.expected,
       })) as { ok: boolean } | undefined;
       saving = false;
       if (res?.ok) {
@@ -129,7 +129,7 @@ export default defineContentScript({
             raw: cur,
             service: cfg.service,
             templateId: cfg.templateId,
-            sourceNumbers: cfg.sourceNumbers, expected: cfg.expected,
+            sourceLimit: cfg.sourceLimit, sourceNumbers: cfg.sourceNumbers, expected: cfg.expected,
             auto: true,
           })) as { ok: boolean } | undefined;
           saving = false;

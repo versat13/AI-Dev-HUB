@@ -115,7 +115,7 @@ async function geminiRequest(path: string, key: string, doFetch: typeof fetch, b
     // 明示的な503のみ1回。無応答・切断・利用枠・認証は再送しない。
     if (res.status === 503 && body) {
       const after = res.headers?.get('retry-after');
-      const delay = after == null ? 1500 + Math.random()*1000
+      const delay = after == null ? 5000 + Math.random()*3000
         : /^\d+$/.test(after) ? Number(after)*1000 : Date.parse(after)-Date.now();
       if (Number.isFinite(delay) && delay <= 10000) {
         await new Promise(resolve=>setTimeout(resolve,Math.max(1000,delay)));
@@ -132,7 +132,7 @@ async function geminiRequest(path: string, key: string, doFetch: typeof fetch, b
     const hint = ['API_KEY_INVALID','API_KEY_EXPIRED','ACCESS_TOKEN_TYPE_UNSUPPORTED','API_KEY_HTTP_REFERRER_BLOCKED','SERVICE_DISABLED','API_KEY_SERVICE_BLOCKED'].includes(reason) ? reason : '';
     throw new Error('HTTP '+res.status+(hint?' '+hint:''));
   }
-  return res;
+  return {res,signal};
 }
 
 export function apiMessage(code: string): string {
@@ -147,8 +147,10 @@ export function apiMessage(code: string): string {
 export async function callGemini(prompt:string, model:string, key:string, doFetch:typeof fetch=fetch):Promise<string> {
   const id = model.trim().replace(/^models\//,'');
   const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
-  const res = await geminiRequest('/'+encodeURIComponent(id)+':generateContent',key,doFetch,body);
-  const data = await res.json();
+  const {res,signal:resSignal} = await geminiRequest('/'+encodeURIComponent(id)+':generateContent',key,doFetch,body);
+  const data = await res.json().catch(() => {
+    throw new Error(resSignal?.aborted ? 'api-timeout' : 'api-network');
+  });
   const candidate = data.candidates?.[0];
   if (data.promptFeedback?.blockReason || ['SAFETY','RECITATION','PROHIBITED_CONTENT'].includes(candidate?.finishReason)) throw new Error('api-blocked');
   if (candidate?.finishReason && candidate.finishReason !== 'STOP') throw new Error('api-partial');
@@ -159,11 +161,17 @@ export async function callGemini(prompt:string, model:string, key:string, doFetc
 }
 
 export async function listGeminiModels(key:string, doFetch:typeof fetch=fetch):Promise<string[]> {
-  const res = await geminiRequest('?pageSize=1000',key,doFetch);
-  const data = (await res.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
+  const {res,signal:resSignal} = await geminiRequest('?pageSize=1000',key,doFetch);
+  const data = (await res.json().catch(()=>{throw new Error(resSignal.aborted?'api-timeout':'api-network');})) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
   return (data.models ?? [])
     .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))
     .map((m) => m.name!.replace(/^models\//, ''));
+}
+
+/** 一覧で確認できたテキスト生成用モデルのみ。自動で課金先やモデルを変更しない。 */
+export function otherModels(ids:string[], current:string) {
+  return [...new Set(ids)].filter(id=>id !== current.replace(/^models\//,'') &&
+    /^gemini-[\w.-]+$/.test(id) && !/image|tts|audio|live|robotics|computer-use/i.test(id));
 }
 
 /** AIボタンの送り先のサービス（設定から。なければ先頭） */
