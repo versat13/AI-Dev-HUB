@@ -103,7 +103,7 @@ export function geminiKeyLooksWrong(key: string): boolean {
 }
 
 // 認証情報をURLや例外に含めない。サーバー由来の任意のメッセージは保存しない。
-async function geminiRequest(path: string, key: string, doFetch: typeof fetch, body?: string) {
+async function geminiRequest(path: string, key: string, doFetch: typeof fetch, body?: string, model = '') {
   const signal = AbortSignal.timeout(body ? 90000 : 15000);
   let res: Response;
   try {
@@ -119,6 +119,10 @@ async function geminiRequest(path: string, key: string, doFetch: typeof fetch, b
         : /^\d+$/.test(after) ? Number(after)*1000 : Date.parse(after)-Date.now();
       if (Number.isFinite(delay) && delay <= 10000) {
         await new Promise(resolve=>setTimeout(resolve,Math.max(1000,delay)));
+        // 一覧取得には資料を含めない。取得不能なら元のモデルで一度だけ再試行。
+        const ids = await listGeminiModels(key,doFetch).catch(()=>[]);
+        model = fallbackModel(ids,model) ?? model;
+        path = '/'+encodeURIComponent(model)+':generateContent';
         signal.throwIfAborted();
         res = await send();
       }
@@ -132,7 +136,7 @@ async function geminiRequest(path: string, key: string, doFetch: typeof fetch, b
     const hint = ['API_KEY_INVALID','API_KEY_EXPIRED','ACCESS_TOKEN_TYPE_UNSUPPORTED','API_KEY_HTTP_REFERRER_BLOCKED','SERVICE_DISABLED','API_KEY_SERVICE_BLOCKED'].includes(reason) ? reason : '';
     throw new Error('HTTP '+res.status+(hint?' '+hint:''));
   }
-  return {res,signal};
+  return {res,signal,model};
 }
 
 export function apiMessage(code: string): string {
@@ -145,9 +149,13 @@ export function apiMessage(code: string): string {
 }
 
 export async function callGemini(prompt:string, model:string, key:string, doFetch:typeof fetch=fetch):Promise<string> {
+  return (await generateGemini(prompt,model,key,doFetch)).text;
+}
+
+export async function generateGemini(prompt:string, model:string, key:string, doFetch:typeof fetch=fetch) {
   const id = model.trim().replace(/^models\//,'');
   const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
-  const {res,signal:resSignal} = await geminiRequest('/'+encodeURIComponent(id)+':generateContent',key,doFetch,body);
+  const {res,signal:resSignal,model:used} = await geminiRequest('/'+encodeURIComponent(id)+':generateContent',key,doFetch,body,id);
   const data = await res.json().catch(() => {
     throw new Error(resSignal?.aborted ? 'api-timeout' : 'api-network');
   });
@@ -157,7 +165,16 @@ export async function callGemini(prompt:string, model:string, key:string, doFetc
   const parts:{text?:string;thought?:boolean}[] = candidate?.content?.parts ?? [];
   const text = parts.filter(p=>!p.thought).map(p=>p.text??'').join('').trim();
   if (!text) throw new Error('empty');
-  return text;
+  return {text,model:used};
+}
+
+// FlashからProへの自動昇格や、用途の違うモデルへの再送を避ける。
+export function fallbackModel(ids:string[], current:string) {
+  const candidates=otherModels(ids,current).filter(id=>
+    /^gemini-\d+(?:\.\d+)?-(?:flash(?:-lite)?|pro)(?:-\d{3})?$/.test(id) &&
+    (!id.includes('-pro') || current.includes('-pro')));
+  const rank=(id:string)=>id.includes('-pro')?2:id.includes('-lite')?1:0;
+  return candidates.sort((a,b)=>rank(a)-rank(b)||b.localeCompare(a,'en',{numeric:true}))[0];
 }
 
 export async function listGeminiModels(key:string, doFetch:typeof fetch=fetch):Promise<string[]> {

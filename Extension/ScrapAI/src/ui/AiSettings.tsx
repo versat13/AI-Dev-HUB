@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { AI_SERVICES, getServices, resolveTemplates } from '@/lib/ai';
 import { listCustomTemplates } from '@/lib/ai-db';
 import { TemplateOptions, forSingle } from './TemplateSelect';
-import { apiMessage, callGemini, GEMINI_ORIGIN, geminiKeyLooksWrong, getGeminiKey, listGeminiModels, setGeminiKey } from '@/lib/ai-run';
+import { apiMessage, generateGemini, GEMINI_ORIGIN, geminiKeyLooksWrong, getGeminiKey, listGeminiModels, setGeminiKey } from '@/lib/ai-run';
 import { getLocale, t } from '@/lib/i18n';
 import { getSettings } from '@/lib/settings';
 import { GEMINI_API, type AiServiceCfg, type Settings } from '@/lib/types';
@@ -156,8 +156,8 @@ function GeminiCard({ settings, onChange }: { settings: Settings; onChange: (pat
       const ok = (await browser.permissions.contains({ origins: [GEMINI_ORIGIN] })) || (await browser.permissions.request({ origins: [GEMINI_ORIGIN] }));
       if (!ok) return setModelNote(t('aiRunFailed') + ': permission');
       if (generate) {
-        const text = await callGemini('Reply with only the word OK.',cleanModel,k);
-        setModelNote(t(/^OK[.!]?$/i.test(text.trim())?'apiWorked':'apiUnexpected',cleanModel));
+        const {text,model:used} = await generateGemini('Reply with only the word OK.',cleanModel,k);
+        setModelNote(t(/^OK[.!]?$/i.test(text.trim())?'apiWorked':'apiUnexpected',used===cleanModel?used:cleanModel+' → '+used));
         return;
       }
       const list = await listGeminiModels(k);

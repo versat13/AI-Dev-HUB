@@ -133,7 +133,7 @@ export function BookAi({id,refs,settings,append,finish,locked}:{
       <h3>{t('bProposal')}</h3>
       <small>{ja?'引用された資料 ':'Cited sources '}{audit.cited.length-audit.unsupported.length} / {(answer.sourceNumbers??present).length}</small>
       <select value={answer.id} onChange={e=>{setChosen(e.currentTarget.value);setPart(false);}} aria-label={t('bProposal')}>
-        {answers.map((a,i)=><option value={a.id}>{i===0?t('bLatest'):''} {new Date(a.createdAt).toLocaleString()} · {a.service}</option>)}
+        {answers.map((a,i)=><option value={a.id}>{i===0?t('bLatest'):''} {new Date(a.createdAt).toLocaleString()} · {a.geminiModel??a.service}</option>)}
       </select>
       {audit.unsupported.length>0 && <p class="warn">{t('apiInvalidRef',audit.unsupported.join(', '))}</p>}
       {(!audit.cited.length || audit.uncited>0) && <p class="warn">{t('apiNoRef',audit.uncited)}</p>}

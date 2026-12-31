@@ -25,6 +25,7 @@ export async function listAiAnswers(scrapId: string): Promise<AiAnswer[]> {
 }
 
 export async function addAiAnswer(input: {
+  geminiModel?: string;
   sourceLimit?: number; sourceNumbers?: number[];
   scrapId: string;
   raw: string;
@@ -41,6 +42,7 @@ export async function addAiAnswer(input: {
   const answer: AiAnswer = {
     id: crypto.randomUUID(),
     scrapId: input.scrapId,
+    geminiModel: input.geminiModel,
     sourceLimit: input.sourceLimit, sourceNumbers: input.sourceNumbers,
     fragmentIds: input.fragmentIds,
     service: input.service,

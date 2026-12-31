@@ -11,7 +11,7 @@ import { getSettings } from '@/lib/settings';
 import { addSnapshot, cropScreenshot, type SnapRect } from '@/lib/snapshot';
 import { getServices, serviceUrl, type SectionKey } from '@/lib/ai';
 import { addAiAnswer } from '@/lib/ai-db';
-import { callGemini, getGeminiKey, getJobs, pickService, promptFor, setJob } from '@/lib/ai-run';
+import { generateGemini, getGeminiKey, getJobs, pickService, promptFor, setJob } from '@/lib/ai-run';
 import { batchActive, batchItemEnded, clearBatch, getBatch, stalledJob, startBatch, stopBatch, type BatchDeps } from '@/lib/ai-batch';
 import { GEMINI_API } from '@/lib/types';
 import type { AiAnswer, SaveMode, SaveOutcome, SiteProfile } from '@/lib/types';
@@ -330,11 +330,11 @@ async function handleAiRun(msg: AiRunMessage): Promise<{ ok: boolean }> {
       const key = await getGeminiKey();
       if (!key) return await fail('no-key');
       const model = target?.book && msg.modelOverride ? msg.modelOverride : settings.geminiModel;
-      const raw = await callGemini(built.prompt, model, key);
+      const {text:raw,model:used} = await generateGemini(built.prompt, model, key);
       await addAiAnswer({
         scrapId: msg.scrapId,
         raw,
-        service: GEMINI_API,
+        service: GEMINI_API, geminiModel:used,
         fragmentIds: msg.fragmentIds,
         templateId: built.tpl.id,
         sourceLimit: msg.sourceLimit, sourceNumbers: msg.sourceNumbers,

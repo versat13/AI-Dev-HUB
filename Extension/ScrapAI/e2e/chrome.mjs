@@ -295,10 +295,11 @@ try {
   await manager.locator('.m-nav').getByRole('button',{name:'AI連携',exact:true}).click();
   let probes=0;
   await ctx.route('https://generativelanguage.googleapis.com/**',async route=>{
-    probes++;
     const request=route.request();
+    if(request.method()==='GET') return route.fulfill({json:{models:[{name:'models/gemini-2.5-flash',supportedGenerationMethods:['generateContent']}]}});
+    probes++;
     assert(!request.url().includes('key='));
-    assert(request.url().endsWith('/models/gemini-3.8-flash:generateContent'));
+    assert(request.url().endsWith(probes===3?'/models/gemini-2.5-flash:generateContent':'/models/gemini-3.8-flash:generateContent'));
     assert.equal(request.postDataJSON().contents[0].parts[0].text,'Reply with only the word OK.');
     if (probes===2) return route.fulfill({status:503,headers:{'Retry-After':'1'},json:{error:{message:'busy'}}});
     await route.fulfill(probes===1?{status:429,json:{error:{message:'private error'}}}:{json:{candidates:[{finishReason:'STOP',content:{parts:[{text:'OK'}]}}]}});
@@ -308,7 +309,7 @@ try {
   await manager.getByText(/HTTP 429.*利用枠/).waitFor();
   assert.equal(probes,1);
   await find('生成テスト').click();
-  await manager.getByText(/生成成功.*gemini-3.8-flash/).waitFor();
+  await manager.getByText(/生成成功.*gemini-2.5-flash/).waitFor();
   assert.equal(probes,3);
   console.log('PASS 生成診断 (模擬 HTTP 429 → 手動再試行 → 503 → 自動復帰 → OK)');
   await replayBook(manager,out);

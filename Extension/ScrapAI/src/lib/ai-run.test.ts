@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AI_SERVICES, getServices } from './ai';
-import { otherModels, callGemini, geminiKeyLooksWrong, listGeminiModels } from './ai-run';
+import { fallbackModel, generateGemini, otherModels, callGemini, geminiKeyLooksWrong, listGeminiModels } from './ai-run';
 
 const reply = (body: unknown, ok = true, status = 200) => (async () => ({ ok, status, json: async () => body }) as Response) as unknown as typeof fetch;
 
@@ -57,6 +57,7 @@ describe('Gemini APIキーの形', () => {
   it('503なら一度だけ同じ内容で再試行し、長いRetry-Afterは尊重する',async()=>{
     const calls:string[]=[];
     const f:typeof fetch=async (_,init)=>{
+      if(init?.method==='GET') return Response.json({models:[]});
       calls.push(String(init?.body));
       if(calls.length===1) return new Response(null,{status:503,headers:{'Retry-After':'1'}});
       return Response.json({candidates:[{content:{parts:[{text:'OK'}]}}]});
@@ -94,4 +95,23 @@ it('壊れた応答は本文を露出せず再送しない',async()=>{
   let calls=0;
   await expect(callGemini('p','m','k',async()=>{calls++;return new Response('private');})).rejects.toThrow(/^api-network$/);
   expect(calls).toBe(1);
+});
+
+it('503で別のFlashに1回だけ切り替え、実際のモデル名を返す',async()=>{
+  const urls:string[]=[];
+  const result=await generateGemini('sample','gemini-3.8-flash','key',async(url,init)=>{
+    urls.push(String(url));
+    if(urls.length===1)return new Response(null,{status:503,headers:{'Retry-After':'1'}});
+    if(init?.method==='GET'){
+      expect(init.body).toBeUndefined();
+      return Response.json({models:[{name:'models/gemini-2.5-flash',supportedGenerationMethods:['generateContent']}]});
+    }
+    return Response.json({candidates:[{content:{parts:[{text:'OK'}]}}]});
+  });
+  expect(urls).toHaveLength(3);
+  expect(urls[2]).toContain('/gemini-2.5-flash:generateContent');
+  expect(result).toEqual({text:'OK',model:'gemini-2.5-flash'});
+});
+it('FlashからPro、画像、プレビューには自動変更しない',()=>{
+  expect(fallbackModel(['gemini-3-pro','gemini-3-flash-image','gemini-3-flash-preview'],'gemini-2.5-flash')).toBeUndefined();
 });

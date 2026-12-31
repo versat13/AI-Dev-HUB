@@ -1956,6 +1956,6 @@
     "message": "Append with unverified references?"
   },
   "apiRetry503": {
-    "message": "One retry after a short delay only for HTTP 503."
+    "message": "On HTTP 503, retry once with another Gemini model if available, otherwise the same model."
   }
 }
