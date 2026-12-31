@@ -75,19 +75,26 @@ export function fillComposer(el: HTMLElement, text: string): boolean {
   const doc = el.ownerDocument;
   const sel = doc.getSelection();
   sel?.selectAllChildren(el);
-  let ok = false;
-  try {
-    ok = doc.execCommand('insertText', false, text);
-  } catch {
-    ok = false;
+  // ProseMirror/Quill は段落の改行を変換する。入力後に別方式で追記しない。
+  const normalized = (s:string) => s.replace(/\s+/g,' ').trim();
+  const value = () => normalized(el.innerText || el.textContent || '');
+  if (value()) return value() === normalized(text);
+  if (el.matches('.ProseMirror, .ql-editor')) {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', text);
+    const event = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+    if (!el.dispatchEvent(event) || value()) return value() === normalized(text);
   }
-  if (!ok || !(el.innerText || '').includes(text.slice(0, 20))) {
-    // execCommand が使えない欄には、貼り付けの出来事を送る
+  let inserted = false;
+  try {
+    inserted = doc.execCommand('insertText', false, text);
+  } catch { /* 非対応の編集欄 */ }
+  if (!inserted && !value() && !el.matches('.ProseMirror, .ql-editor')) {
     const dt = new DataTransfer();
     dt.setData('text/plain', text);
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }
-  return (el.innerText || '').includes(text.slice(0, 20));
+  return value() === normalized(text);
 }
 
 /** 送信ボタン: 分かっている場所 → なければ入力欄の近くの「送信らしい」ボタン */

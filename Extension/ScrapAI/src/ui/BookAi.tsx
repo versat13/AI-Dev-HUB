@@ -23,7 +23,11 @@ export function BookAi({id,refs,settings,append,locked}:{
   const [manual,setManual] = useState('');
   const [chosen,setChosen] = useState('');
   const answers = useLive(()=>listAiAnswers(id),[id]) ?? [];
+  const [dismissed,setDismissed]=useState<number>();
   const job = useAiJobs()[id];
+  useEffect(()=>{
+    if (review) document.querySelector('.send-book')?.scrollIntoView({block:'nearest'});
+  },[review]);
   const [,tick] = useState(0);
   useEffect(()=>{
     if (job?.state!=='running') return;
@@ -62,7 +66,7 @@ export function BookAi({id,refs,settings,append,locked}:{
       <select aria-label={t('bGoal')} value={goal} onChange={e=>{setGoal(e.currentTarget.value);setReview(false);}}>
         {goals.map(g=><option value={g}>{t(g)}</option>)}
       </select>
-      <select aria-label={t('bService')} value={service} onChange={e=>{setService(e.currentTarget.value);setReview(false);}}>
+      <select aria-label={t('bService')} value={service} onChange={e=>{setDismissed(job?.at);setService(e.currentTarget.value);setReview(false);}}>
         {!destination && <option value={service}>{t('bService')}</option>}
         {services.map(s=><option value={s.id}>{s.name}</option>)}
       </select>
@@ -77,7 +81,7 @@ export function BookAi({id,refs,settings,append,locked}:{
     </fieldset>
     <div role="status">
       {(busy||running) && <p>{t(running && (job?.tabId!=null || job?.long)?'bWaiting':'bPreparing')}</p>}
-      {failed && <p class="warn">{job?.reason && /^(HTTP |api-|no-key|permission|empty)/.test(job.reason) ? apiMessage(job.reason) : t('bConnection')+' '+t('bRetry')}</p>}
+      {failed && job?.at!==dismissed && <p class="warn">{job?.reason && /^(HTTP |api-|no-key|permission|empty)/.test(job.reason) ? apiMessage(job.reason) : t('bConnection')+' '+t('bRetry')}</p>}
       {notice}
     </div>
     <details class="manual"><summary>{t('bManual')}</summary>

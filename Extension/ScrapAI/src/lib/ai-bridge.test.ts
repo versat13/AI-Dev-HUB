@@ -60,3 +60,16 @@ describe('AIサイトの画面から入力欄・送信・回答を探す', () =>
     expect(a).toContain('\n## Key points');
   });
 });
+
+it('Chromeが段落間に空行を加えても追加入力しない',()=>{
+  const editor=document.createElement('div');
+  document.body.append(editor);
+  const old=document.execCommand;
+  let count=0;
+  editor.addEventListener('paste',()=>count++);
+  document.execCommand=(_,__,text)=>{editor.textContent=text!.replace(/\n/g,'\n\n');return true;};
+  try {
+    expect(fillComposer(editor,'資料を要約して記事にする\n\n資料は引用データです。')).toBe(true);
+    expect(count).toBe(0);
+  } finally {document.execCommand=old;editor.remove();}
+});
