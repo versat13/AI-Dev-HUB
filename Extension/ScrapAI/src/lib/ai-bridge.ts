@@ -38,6 +38,18 @@ function editable(el: Element): boolean {
   return (el as HTMLElement).isContentEditable;
 }
 
+/** 段落を横並びに描画するエディタでも、区切りを復元して全文を照合する。 */
+export function matchesPrompt(el: HTMLElement, prompt: string): boolean {
+  const normalize = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const expected = normalize(prompt);
+  if (!expected) return false;
+  if (el instanceof HTMLTextAreaElement) return normalize(el.value) === expected;
+  if (normalize(el.innerText || el.textContent || '') === expected) return true;
+  if (!el.matches('.ProseMirror, .ql-editor')) return false;
+  const lines = Array.from(el.childNodes, n => n.textContent || '');
+  return normalize(lines.join('\n')) === expected;
+}
+
 /** 入力欄: 分かっている場所 → なければ「画面の下のほうにある、いちばん大きな書き込める欄」 */
 export function findComposer(doc: Document = document, extra?: string): HTMLElement | null {
   for (const sel of [...(extra?.trim() ? [extra.trim()] : []), ...KNOWN.composer]) {

@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { fillComposer, findAnswer, findComposer, findSend } from '@/lib/ai-bridge';
+import { matchesPrompt, fillComposer, findAnswer, findComposer, findSend } from '@/lib/ai-bridge';
 
 // AIサービス（ChatGPT / Claude / Gemini など）に、ScrapAIから開いたときだけ注入する。
 // 1) 入力欄にプロンプトを入れる（設定で自動送信） 2) 画面の右下に「ScrapAIに取り込む」ボタンを出す。
@@ -149,12 +149,14 @@ export default defineContentScript({
     let tries = 0;
     const fill = () => {
       if (stopped) return;
-      const el = findComposer(document, cfg.sel?.composer);
-      if (!el) {
+      const locate = () => findComposer(document, cfg.sel?.composer);
+      const initial = locate();
+      if (!initial) {
         if (++tries < 80) setTimeout(fill, 250);
         else if (cfg.auto) void fail('no-composer');
         return;
       }
+      let el = initial;
       fillComposer(el, cfg.prompt);
       say(cfg.auto ? cfg.labels.auto : cfg.labels.filled);
       if (!cfg.autoSend && !cfg.auto) return;
@@ -171,8 +173,18 @@ export default defineContentScript({
       const send = () => {
         if (stopped) return;
         if (pressed && (!el.isConnected || !value() || freshAnswer())) return void (cfg.auto && watch());
-        if (++checks > 30) return void (cfg.auto && fail('not-sent'));
-        if (!pressed && el.isConnected && value() === squash(cfg.prompt)) {
+        if (++checks > 30) {
+          if (cfg.auto) {
+            void fail('not-sent');
+            if (location.hostname === 'chatgpt.com') say(cfg.labels.notSent + ' (' +
+              (pressed ? 'no acknowledgement' : !el.isConnected ? 'editor replaced' :
+                matchesPrompt(el, cfg.prompt) ? 'button disabled' : 'text mismatch') + ')');
+          }
+          return;
+        }
+        // 初期描画で入力欄が置換される場合がある。再入力せず、現在の欄を検証する。
+        if (!pressed) el = locate() ?? el;
+        if (!pressed && el.isConnected && matchesPrompt(el, cfg.prompt)) {
           const button = findSend(el, cfg.sel?.send);
           if (button ? !button.disabled && button.getAttribute('aria-disabled') !== 'true' : checks >= 3) {
             baseline = findAnswer(document, cfg.prompt, cfg.sel?.answer);
@@ -183,7 +195,8 @@ export default defineContentScript({
         }
         setTimeout(send, 500);
       };
-      setTimeout(send, 300);
+      // ChatGPT の初期化直後は送信ボタンが表示されてもイベントがまだ有効でない。
+      setTimeout(send, location.hostname === 'chatgpt.com' ? 2200 : 300);
     };
     fill();
   },

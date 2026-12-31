@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fillComposer, findAnswer, findComposer, findSend } from './ai-bridge';
+import { matchesPrompt, fillComposer, findAnswer, findComposer, findSend } from './ai-bridge';
 
 // jsdom は大きさを計算しないので、要素ごとの大きさを data-rect で与える
 beforeEach(() => {
@@ -72,4 +72,14 @@ it('Chromeが段落間に空行を加えても追加入力しない',()=>{
     expect(fillComposer(editor,'資料を要約して記事にする\n\n資料は引用データです。')).toBe(true);
     expect(count).toBe(0);
   } finally {document.execCommand=old;editor.remove();}
+});
+
+it('段落を復元して照合し、追加入力や重複は送らない',()=>{
+  const editor=document.createElement('div');
+  editor.className='ProseMirror';
+  editor.innerHTML='<p>資料</p><p>本文</p>';
+  expect(matchesPrompt(editor,'資料\n\n本文')).toBe(true);
+  expect(matchesPrompt(editor,'資料\n本文\n資料\n本文')).toBe(false);
+  editor.append('追記');
+  expect(matchesPrompt(editor,'資料\n本文')).toBe(false);
 });
