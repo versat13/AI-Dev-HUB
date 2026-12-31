@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, it } from 'vitest';
 import { db, deleteScraps } from './db';
 import { addAiAnswer } from './ai-db';
-import { addRefs, bookPrompt, newPage, savePage, withinPeriod } from './book';
+import { auditCitations, addRefs, bookPrompt, newPage, savePage, withinPeriod } from './book';
 import { createNote } from './notes';
 import { loadMdItems, scrapMarkdown } from './markdown';
 import { DEFAULT_SETTINGS } from './types';
@@ -49,4 +49,9 @@ it('週は月曜始まり、指定期間は最終日を含む',async()=>{
   expect(withinPeriod(s,'previous','','',0,now)).toBe(true);
   expect(withinPeriod(s,'week','','',0,now)).toBe(false);
   expect(withinPeriod(s,'custom','2026-12-26','2026-12-27',0,now)).toBe(true);
+});
+
+it('送っていない資料、消えた出典、出典のない行を区別する',()=>{
+  expect(auditCitations('訂正 [4][7]。\n調査 [9]。\n未確認\n別資料 [8]。',[4,7,9],[4,7,8]))
+    .toEqual({cited:[4,7,9,8],unsupported:[9,8],uncited:1});
 });

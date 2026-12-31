@@ -21,7 +21,7 @@ describe('Gemini API', () => {
   it('失敗はステータスだけを伝え、キーは含めない。空の回答も失敗', async () => {
     await expect(callGemini('p', 'm', 'SECRET', reply({}, false, 429))).rejects.toThrow('HTTP 429');
     await expect(callGemini('p', 'm', 'SECRET', reply({ candidates: [] }))).rejects.toThrow('empty');
-    await expect(callGemini('p', 'm', 'SECRET', reply({ error: { message: 'API key not valid' } }, false, 400))).rejects.toThrow('HTTP 400: API key not valid');
+    await expect(callGemini('p', 'm', 'SECRET', reply({ error: { message: 'API key not valid' } }, false, 400))).rejects.toThrow('HTTP 400');
     await callGemini('p', 'm', 'SECRET', reply({}, false, 400)).catch((e: Error) => expect(e.message).not.toContain('SECRET'));
   });
 });
@@ -42,16 +42,38 @@ describe('Gemini APIキーの形', () => {
     expect(geminiKeyLooksWrong('AIza abc def ghijklmnopqrstuvwxyz')).toBe(true);
     expect(geminiKeyLooksWrong('abc')).toBe(true);
   });
-  it('ヘッダーで拒否されたらURL指定で1回やり直す', async () => {
-    const urls: string[] = [];
-    const f = (async (url: string) => {
-      urls.push(url);
-      return urls.length === 1
-        ? ({ ok: false, status: 401, json: async () => ({}) } as Response)
-        : ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) } as Response);
-    }) as unknown as typeof fetch;
-    expect(await callGemini('p', 'm', ' K1 ', f)).toBe('ok');
-    expect(urls[1]).toContain('?key=K1');
+  it('認証拒否時もキーをURLに移さず、再送もエラー本文の転記もしない', async () => {
+    const urls:string[]=[];
+    const f:typeof fetch=async url=>{
+      urls.push(String(url));
+      return Response.json({error:{message:'SECRET',details:[{reason:'API_KEY_INVALID'}]}},{status:401});
+    };
+    await expect(callGemini('p','models/test','SECRET',f)).rejects.toThrow(/^HTTP 401 API_KEY_INVALID$/);
+    await expect(listGeminiModels('SECRET',f)).rejects.toThrow(/^HTTP 401 API_KEY_INVALID$/);
+    expect(urls).toHaveLength(2);
+    expect(urls.join()).not.toContain('SECRET');
+    expect(urls[0]).toContain('/models/test:generateContent');
+  });
+  it('503なら一度だけ同じ内容で再試行し、長いRetry-Afterは尊重する',async()=>{
+    const calls:string[]=[];
+    const f:typeof fetch=async (_,init)=>{
+      calls.push(String(init?.body));
+      if(calls.length===1) return new Response(null,{status:503,headers:{'Retry-After':'1'}});
+      return Response.json({candidates:[{content:{parts:[{text:'OK'}]}}]});
+    };
+    expect(await callGemini('test','m','k',f)).toBe('OK');
+    expect(calls).toEqual([calls[0],calls[0]]);
+    let n=0;
+    await expect(callGemini('test','m','k',async()=>{
+      n++; return new Response(null,{status:503,headers:{'Retry-After':'60'}});
+    })).rejects.toThrow('HTTP 503');
+    expect(n).toBe(1);
+  });
+  it('未完了やブロックを成功扱いせず、本文だけ取り出す',async()=>{
+    const content={parts:[{thought:true,text:'hidden'},{text:'ok'}]};
+    await expect(callGemini('p','m','k',reply({candidates:[{content,finishReason:'MAX_TOKENS'}]}))).rejects.toThrow('api-partial');
+    await expect(callGemini('p','m','k',reply({promptFeedback:{blockReason:'SAFETY'}}))).rejects.toThrow('api-blocked');
+    expect(await callGemini('p','m','k',reply({candidates:[{content,finishReason:'STOP'}]}))).toBe('ok');
   });
 });
 

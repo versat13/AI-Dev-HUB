@@ -1,4 +1,5 @@
 // npm run build 後に node e2e/chrome.mjs。ローカルの模擬AIだけを使う。
+import { replayBook } from './replay-book.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -17,7 +18,7 @@ const file = path.join(ext, 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(file));
 assert(!manifest.host_permissions);
 // openPopup はツールバーを押した時の activeTab を付与しないため、テスト用コピーで localhost に限定して許可。
-manifest.host_permissions = ['http://127.0.0.1/*'];
+manifest.host_permissions = ['http://127.0.0.1/*', 'https://generativelanguage.googleapis.com/*'];
 fs.writeFileSync(file, JSON.stringify(manifest));
 const sends = [];
 let stall = false;
@@ -280,7 +281,7 @@ try {
   await manager.locator('.to-book').click();
   await manager.locator('.folio').first().click();
   await manager.getByText(/資料を 0 件追加/).waitFor();
-  assert.equal(await manager.locator('.ref').count(),2);
+  assert.equal(await manager.locator('.workbench > div:not([hidden]) > section.ref').count(),2);
   console.log('PASS 全文検索・既存ページへの追加・重複防止');
   await find('← スクラップブック').click();
   await manager.locator('.new-page').click();
@@ -291,6 +292,27 @@ try {
   assert.equal(await manager.locator('.reading script').count(),0);
   assert.equal(sends.length,3);
   console.log('PASS 手動貼り付け・AIなしでの作成・文字列表示');
+  await manager.locator('.m-nav').getByRole('button',{name:'AI連携',exact:true}).click();
+  let probes=0;
+  await ctx.route('https://generativelanguage.googleapis.com/**',async route=>{
+    probes++;
+    const request=route.request();
+    assert(!request.url().includes('key='));
+    assert(request.url().endsWith('/models/gemini-3.8-flash:generateContent'));
+    assert.equal(request.postDataJSON().contents[0].parts[0].text,'Reply with only the word OK.');
+    if (probes===2) return route.fulfill({status:503,headers:{'Retry-After':'1'},json:{error:{message:'busy'}}});
+    await route.fulfill(probes===1?{status:429,json:{error:{message:'private error'}}}:{json:{candidates:[{finishReason:'STOP',content:{parts:[{text:'OK'}]}}]}});
+  });
+  await manager.locator('input[type=password]').first().fill('fixture-not-a-real-key-12345');
+  await find('生成テスト').click();
+  await manager.getByText(/HTTP 429.*利用枠/).waitFor();
+  assert.equal(probes,1);
+  await find('生成テスト').click();
+  await manager.getByText(/生成成功.*gemini-3.8-flash/).waitFor();
+  assert.equal(probes,3);
+  console.log('PASS 生成診断 (模擬 HTTP 429 → 手動再試行 → 503 → 自動復帰 → OK)');
+  await replayBook(manager,out);
+
 } finally {
   await ctx?.close();
   server.close();

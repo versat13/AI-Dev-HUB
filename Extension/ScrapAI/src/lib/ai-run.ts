@@ -4,7 +4,7 @@ import { listCustomTemplates } from './ai-db';
 import { listFragments, db } from './db';
 import { isNote, noteSources } from './notes';
 import { loadVocab } from './classify-db';
-import { getLocale, resolveLocale, setLocale } from './i18n';
+import { getLocale, resolveLocale, setLocale, t } from './i18n';
 import type { AiServiceCfg, Settings } from './types';
 import { fragLabel } from '../ui/format';
 
@@ -102,43 +102,64 @@ export function geminiKeyLooksWrong(key: string): boolean {
   return k !== '' && (/\s/.test(k) || k.length < 20);
 }
 
-/** Gemini API にプロンプトを送り、回答の文章を返す。失敗は Error（メッセージにキーは含めない） */
-export async function callGemini(
-  prompt: string,
-  model: string,
-  key: string,
-  doFetch: typeof fetch = fetch,
-): Promise<string> {
-  const base = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
-  const k = key.trim();
-  let res = await doFetch(base, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body });
-  // 新しい形式のキー（AQ.…）はヘッダーで通らないことがあると報告されているため、拒否されたらURLのキー指定で1回だけやり直す
-  if (!res.ok && (res.status === 400 || res.status === 401 || res.status === 403)) {
-    const retry = await doFetch(`${base}?key=${encodeURIComponent(k)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-    if (retry.ok) res = retry;
+// 認証情報をURLや例外に含めない。サーバー由来の任意のメッセージは保存しない。
+async function geminiRequest(path: string, key: string, doFetch: typeof fetch, body?: string) {
+  const signal = AbortSignal.timeout(body ? 90000 : 15000);
+  let res: Response;
+  try {
+    const send = () => doFetch('https://generativelanguage.googleapis.com/v1beta/models' + path, {
+      method: body ? 'POST' : 'GET', body, signal, redirect:'error',
+      headers: { ...(body ? {'content-type':'application/json'} : {}), 'x-goog-api-key':key.trim() },
+    });
+    res = await send();
+    // 明示的な503のみ1回。無応答・切断・利用枠・認証は再送しない。
+    if (res.status === 503 && body) {
+      const after = res.headers?.get('retry-after');
+      const delay = after == null ? 1500 + Math.random()*1000
+        : /^\d+$/.test(after) ? Number(after)*1000 : Date.parse(after)-Date.now();
+      if (Number.isFinite(delay) && delay <= 10000) {
+        await new Promise(resolve=>setTimeout(resolve,Math.max(1000,delay)));
+        signal.throwIfAborted();
+        res = await send();
+      }
+    }
+  } catch {
+    throw new Error(signal.aborted ? 'api-timeout' : 'api-network');
   }
   if (!res.ok) {
-    // 原因が分かるよう、APIが返した説明文を添える（キーはAPIの応答に含まれない）
-    const detail = ((await res.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message;
-    throw new Error(`HTTP ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ''}`);
+    const error = (await res.json().catch(()=>null))?.error;
+    const reason = error?.details?.find?.((d:{reason?:string})=>d.reason)?.reason;
+    const hint = ['API_KEY_INVALID','API_KEY_EXPIRED','ACCESS_TOKEN_TYPE_UNSUPPORTED','API_KEY_HTTP_REFERRER_BLOCKED','SERVICE_DISABLED','API_KEY_SERVICE_BLOCKED'].includes(reason) ? reason : '';
+    throw new Error('HTTP '+res.status+(hint?' '+hint:''));
   }
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim();
+  return res;
+}
+
+export function apiMessage(code: string): string {
+  const status = code.match(/^HTTP (\d+)/)?.[1];
+  const hints:Record<string,string> = {'400':'apiRequest','401':'apiAuth','402':'apiBilling','403':'apiAccess','404':'apiModel','429':'apiLimit',
+    'api-network':'apiNetwork','api-timeout':'apiTimeout','api-partial':'apiPartial','api-blocked':'apiBlocked','empty':'apiEmpty','no-key':'geminiNoKey','permission':'apiPermission'};
+  const hint = /API_KEY_INVALID|API_KEY_EXPIRED|ACCESS_TOKEN_TYPE_UNSUPPORTED/.test(code) ? 'apiAuth'
+    : hints[status ?? code] ?? (status?.startsWith('5') ? 'apiServer' : '');
+  return hint ? (status ? code+' · ' : '')+t(hint) : code;
+}
+
+export async function callGemini(prompt:string, model:string, key:string, doFetch:typeof fetch=fetch):Promise<string> {
+  const id = model.trim().replace(/^models\//,'');
+  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
+  const res = await geminiRequest('/'+encodeURIComponent(id)+':generateContent',key,doFetch,body);
+  const data = await res.json();
+  const candidate = data.candidates?.[0];
+  if (data.promptFeedback?.blockReason || ['SAFETY','RECITATION','PROHIBITED_CONTENT'].includes(candidate?.finishReason)) throw new Error('api-blocked');
+  if (candidate?.finishReason && candidate.finishReason !== 'STOP') throw new Error('api-partial');
+  const parts:{text?:string;thought?:boolean}[] = candidate?.content?.parts ?? [];
+  const text = parts.filter(p=>!p.thought).map(p=>p.text??'').join('').trim();
   if (!text) throw new Error('empty');
   return text;
 }
 
-/** 使えるモデル名の一覧（generateContent に対応したもの）。失敗は Error（HTTP <状態>） */
-export async function listGeminiModels(key: string, doFetch: typeof fetch = fetch): Promise<string[]> {
-  const base = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200';
-  const k = key.trim();
-  let res = await doFetch(base, { headers: { 'x-goog-api-key': k } });
-  if (!res.ok && (res.status === 400 || res.status === 401 || res.status === 403)) {
-    const retry = await doFetch(`${base}&key=${encodeURIComponent(k)}`);
-    if (retry.ok) res = retry;
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+export async function listGeminiModels(key:string, doFetch:typeof fetch=fetch):Promise<string[]> {
+  const res = await geminiRequest('?pageSize=1000',key,doFetch);
   const data = (await res.json()) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] };
   return (data.models ?? [])
     .filter((m) => m.name && m.supportedGenerationMethods?.includes('generateContent'))

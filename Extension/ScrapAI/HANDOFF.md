@@ -1,4 +1,4 @@
-# ScrapAI 引き継ぎ（2026-12-30）
+# ScrapAI 引き継ぎ（2026-12-31）
 種別：extension（Chrome MV3）。版ごとの詳細・未確認の全件は `PROGRESS.md`。
 
 ## 目的と方針
@@ -14,7 +14,9 @@
 - e2e：`e2e/*.mjs`（Playwright+Chromium、localhost用host_permissionsを足した複製で実行）。ai.mjsはclipboardを代役に差し替え。
 - Webプレビュー（AI Studio用）：リポジトリ直下で `npm run dev`（ポート3000）。`src/lib/browser-shim.ts` が chrome API を代役する。拡張のビルドには含まれない。
 
-## 現在の状態（v1.3.17）
+## 現在の状態（v1.3.18）
+- Gemini APIの初期値をgemini-3.8-flashへ修正。生成テストは設定画面で実行。キーのURL再送を廃止。生成の503のみ短い待機後に最大1回再試行。出典番号を送信時に回答と対応付け。
+- 3資料をChromeでChatGPTとGeminiのWeb画面に入力し実回答を比較。試験用拡張での再生はe2e/replay-book.mjs。利用者の実キーによるAPI生成とログイン済みWeb画面への自動送信は未確認。以下は1.3.17まで。
 - ホーム、振り返り、スクラップブックを追加。管理画面の初期表示は従来の一覧。保存直後の整理・AI、話題・種類・全半角検索に対応。
 - src/ui/Desk.tsx → BookEditor.tsx / BookAi.tsx。kind: 'note' で book があれば新ページ。旧ノートはコピーして移行。資料の控えは1件2万字、引用番号は固定。別画面との競合時は本文を退避して再読込。
 - ページは端末内に自動保存。AIへ渡すのは確認済みの資料のみ。資料本文の予算は合計16000字で均等配分。回答の採用は手動。通常スクラップの個人メモ送信は既定でオフ。
@@ -27,7 +29,7 @@
 2. ストア申請の素材（STORE.md参照。新機能の説明も追加する）。
 
 ## 注意・落とし穴
-- Gemini APIの「AQ.」形式キーは実キーで未確認（RESTで拒否される報告あり）。Grok/Perplexityの自動検出も実サイト未確認。
+- Gemini APIの実キーは未確認。Grok/Perplexityの自動検出も実サイト未確認。
 - activeTab はアイコンをクリックしたタブにだけ付与される → サイドパネルには保存ボタンを置けない。
 - IndexedDBは boolean/null をインデックスできない → pinned/archived はメモリ内フィルタ。
 - 抽出テキストは必ずプレーンテキストで表示（HTMLとして解釈しない）。

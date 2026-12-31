@@ -1221,7 +1221,7 @@
     "message": "Gemini API"
   },
   "geminiHelp": {
-    "message": "無料枠のAPIキー（Google AI Studioで発行）を入れると、タブを開かずに要約できます。キーはこの端末にだけ保存され、同期や書き出しには含まれません。"
+    "message": "AI StudioのキーでGoogleに直接依頼します。Web版とは別です。利用枠や料金はプロジェクトの設定によります。キーは端末内にのみ保存します。"
   },
   "geminiKey": {
     "message": "APIキー"
@@ -1879,5 +1879,83 @@
   },
   "bExportPage": {
     "message": "ページ"
+  },
+  "apiRequest": {
+    "message": "リクエストを確認してください。モデルID・入力の長さ・キーの形式を確認してください。"
+  },
+  "apiAuth": {
+    "message": "認証に失敗しました。AI Studioでキーの有効性と制限を確認してください。"
+  },
+  "apiBilling": {
+    "message": "プロジェクトの残高・請求設定を確認してください。"
+  },
+  "apiAccess": {
+    "message": "プロジェクトのAPI利用権限・キーの制限・確認状態を確認してください。"
+  },
+  "apiModel": {
+    "message": "このモデルを利用できません。一覧から生成対応モデルを選び直してください。"
+  },
+  "apiLimit": {
+    "message": "リクエスト数または利用枠の上限です。AI Studioで割り当てを確認し、時間を置いてください。"
+  },
+  "apiNetwork": {
+    "message": "Googleに接続できません。通信とアクセス許可を確認してください。"
+  },
+  "apiTimeout": {
+    "message": "応答がタイムアウトしました。資料を減らして再確認してください。"
+  },
+  "apiPartial": {
+    "message": "出力が途中で終了しました。資料を減らして再確認してください。"
+  },
+  "apiBlocked": {
+    "message": "生成が制限されました。入力内容を確認してください。"
+  },
+  "apiEmpty": {
+    "message": "回答本文がありません。テキスト生成モデルか確認してください。"
+  },
+  "apiPermission": {
+    "message": "Google APIへのアクセスが許可されていません。"
+  },
+  "apiServer": {
+    "message": "Google側の一時的なエラーです。時間を置いてください。"
+  },
+  "apiTesting": {
+    "message": "短い文章の生成を確認中…"
+  },
+  "apiWorked": {
+    "message": "生成成功 · {0} から OK を受信しました。"
+  },
+  "apiUnexpected": {
+    "message": "{0} は応答しましたが、指定した OK とは異なる回答でした。"
+  },
+  "apiFound": {
+    "message": "{0} は一覧にあります。生成可否は別途確認できます。"
+  },
+  "apiMissing": {
+    "message": "{0} は一覧にありません。モデル名を確認してください。"
+  },
+  "apiProbeHelp": {
+    "message": "OK と答える短い依頼で生成を試します。保存資料は送りません。利用枠を消費し、503の場合のみ最大1回再試行します。"
+  },
+  "apiProbe": {
+    "message": "生成テスト"
+  },
+  "apiDefault": {
+    "message": "Gemini APIを既定の送信先にする"
+  },
+  "apiInvalidRef": {
+    "message": "未送信または削除済みの出典番号　{0}"
+  },
+  "apiNoRef": {
+    "message": "出典番号のない行が {0} 行あります。原文を確認してください。"
+  },
+  "apiCheckRef": {
+    "message": "出典を原文と照合する"
+  },
+  "apiRefConfirm": {
+    "message": "確認できない出典番号があります。このまま追記しますか？"
+  },
+  "apiRetry503": {
+    "message": "Googleが503（一時的に利用不可）を返した場合だけ、短い待機後に最大1回再試行します。"
   }
 }

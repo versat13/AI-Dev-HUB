@@ -24,6 +24,7 @@ import { getSettings, setSettings } from '@/lib/settings';
 import type { AiAnswer, AiServiceCfg, Fragment, Scrap } from '@/lib/types';
 import { copyText } from './clipboard';
 import { formatDateTime, formatRelative, fragLabel } from './format';
+import { apiMessage } from '@/lib/ai-run';
 import { useAiJobs, useLive } from './hooks';
 import { runAi } from './ai-run-ui';
 import { getGeminiKey } from '@/lib/ai-run';
@@ -353,7 +354,7 @@ export function AiPanel({ scrap, frags }: { scrap: Scrap; frags: Fragment[] }) {
             <button disabled={unavailable} onClick={() => copyPrompt()}>{t('aiCopyPrompt')}</button>
           </div>
           {api && apiJob?.state === 'done' && <p class="note-line" role="status">{t('aiRunDone')}</p>}
-          {apiJob?.state === 'failed' && apiJob.reason && <p class="note-line warn" role="status">{t('aiRunFailed')}: {apiJob.reason}</p>}
+          {apiJob?.state === 'failed' && apiJob.reason && <p class="note-line warn" role="status">{t('aiRunFailed')}: {apiMessage(apiJob.reason)}</p>}
           {note && <p class="note-line" role="status">{note}</p>}
         </div>
       </div>

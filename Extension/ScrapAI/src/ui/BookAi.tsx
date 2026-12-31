@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { answerBodyMarkdown, getServices } from '@/lib/ai';
 import { listAiAnswers } from '@/lib/ai-db';
-import { bookPrompt, type Reference } from '@/lib/book';
+import { auditCitations, bookPrompt, type Reference } from '@/lib/book';
 import { getLocale, t } from '@/lib/i18n';
 import { GEMINI_API, type Settings } from '@/lib/types';
+import { apiMessage } from '@/lib/ai-run';
 import { runAi } from './ai-run-ui';
 import { copyText } from './clipboard';
 import { useAiJobs, useLive } from './hooks';
@@ -32,7 +33,7 @@ export function BookAi({id,refs,settings,append,locked}:{
   const expired=job?.state==='running' && Date.now()-job.at>(job.long?120000:35000);
   const running=job?.state==='running' && !expired;
   const failed=expired || job?.state==='failed';
-  const services=[...getServices(settings.aiServices),{id:GEMINI_API,name:'Gemini API'}];
+  const services=[...getServices(settings.aiServices),{id:GEMINI_API,name:'Gemini API · '+settings.geminiModel}];
   const destination=services.find(s=>s.id===service);
   const selected=refs.filter(r=>r.text.trim() && !excluded.includes(r.num));
   const {prompt,partial}=bookPrompt(selected,t(goal),getLocale()==='ja');
@@ -40,12 +41,13 @@ export function BookAi({id,refs,settings,append,locked}:{
   const answer=answers.find(a=>a.id===chosen)??answers[0];
   useEffect(()=>setPart(false),[answer?.id]);
   const text=answer && (answerBodyMarkdown(answer,getLocale()) || answer.raw);
-  const invalid=text && [...text.matchAll(/\[(\d+)\]/g)].some(m=>!refs.some(r=>r.num===Number(m[1])));
+  const present=refs.map(r=>r.num);
+  const audit=auditCitations(text??'',answer?.sourceNumbers??present,present);
   async function send() {
     if (busy || running || !destination || locked || !selected.length) return;
     setBusy(true);setNotice('');setChosen('');
     try {
-      await runAi(settings,id,{serviceId:service,templateId:'builtin-digest',reviewedPrompt:prompt});
+      await runAi(settings,id,{serviceId:service,templateId:'builtin-digest',reviewedPrompt:prompt,sourceNumbers:selected.map(r=>r.num)});
       setReview(false);
     } catch {setNotice(t('bConnection'));}
     finally {setBusy(false);}
@@ -64,6 +66,7 @@ export function BookAi({id,refs,settings,append,locked}:{
         {!destination && <option value={service}>{t('bService')}</option>}
         {services.map(s=><option value={s.id}>{s.name}</option>)}
       </select>
+      {service===GEMINI_API && <p class="help">{t('apiRetry503')}</p>}
       {partial>0 && <p class="warn">{t('bPartial',partial)}</p>}
       <button disabled={!selected.length} onClick={()=>setReview(!review)}>{t('bReview',selected.length)}</button>
       {review && !!selected.length && <div class="book-review">
@@ -74,7 +77,7 @@ export function BookAi({id,refs,settings,append,locked}:{
     </fieldset>
     <div role="status">
       {(busy||running) && <p>{t(running && (job?.tabId!=null || job?.long)?'bWaiting':'bPreparing')}</p>}
-      {failed && <p class="warn">{job?.reason==='no-key'?t('geminiNoKey'):t('bConnection')} {t('bRetry')}</p>}
+      {failed && <p class="warn">{job?.reason && /^(HTTP |api-|no-key|permission|empty)/.test(job.reason) ? apiMessage(job.reason) : t('bConnection')+' '+t('bRetry')}</p>}
       {notice}
     </div>
     <details class="manual"><summary>{t('bManual')}</summary>
@@ -86,11 +89,19 @@ export function BookAi({id,refs,settings,append,locked}:{
       <select value={answer.id} onChange={e=>setChosen(e.currentTarget.value)} aria-label={t('bProposal')}>
         {answers.map((a,i)=><option value={a.id}>{i===0?t('bLatest'):''} {new Date(a.createdAt).toLocaleString()} · {a.service}</option>)}
       </select>
-      {(!/\[\d+\]/.test(text)||invalid) && <p class="warn">{t('bVerify')}</p>}
+      {audit.unsupported.length>0 && <p class="warn">{t('apiInvalidRef',audit.unsupported.join(', '))}</p>}
+      {(!audit.cited.length || audit.uncited>0) && <p class="warn">{t('apiNoRef',audit.uncited)}</p>}
+      {audit.cited.length>0 && <details><summary>{t('apiCheckRef')}</summary>
+        {refs.filter(r=>audit.cited.includes(r.num)).map(r=><details class="ref" key={r.num}>
+          <summary>[{r.num}] {r.title}</summary><pre>{answer.sourceNumbers?r.text.slice(0,Math.floor(16000/answer.sourceNumbers.length)):r.text}</pre>
+        </details>)}
+      </details>}
       <textarea key={answer.id} readOnly value={text} onSelect={e=>setPart(e.currentTarget.selectionStart!==e.currentTarget.selectionEnd)} aria-label={t('bProposal')}/>
       <button class="primary" onMouseDown={e=>e.preventDefault()} onClick={e=>{
         const area=e.currentTarget.parentElement!.querySelector('textarea')!;
-        append(area.value.slice(area.selectionStart,area.selectionEnd)||text);
+        const excerpt=area.value.slice(area.selectionStart,area.selectionEnd)||text;
+        if(auditCitations(excerpt,answer.sourceNumbers??present,present).unsupported.length && !confirm(t('apiRefConfirm'))) return;
+        append(excerpt);
         setNotice(t('bAppended'));
       }}>{t(part?'bSelection':'bUse')}</button>
       <p class="help">{t('bPart')}</p>

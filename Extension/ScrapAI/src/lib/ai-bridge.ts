@@ -12,6 +12,8 @@ export const KNOWN = {
   send: [
     'button[data-testid="send-button"]', // ChatGPT
     'button[aria-label="Send message"]', // Claude
+    'button[aria-label="プロンプトを送信"]',
+    'button[aria-label="送信"]',
     'button[aria-label="Send prompt"]', // Gemini
     'button[data-testid="chat-submit"]', // Grok
     'button.send-button',

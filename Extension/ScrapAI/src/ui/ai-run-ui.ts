@@ -7,7 +7,7 @@ import { GEMINI_API, type Settings } from '@/lib/types';
  * AIを動かす（AIボタン・詳細画面の「Gemini API」）。送り先（AIサービスまたはGemini API）へのアクセスを
  * 初回だけ許可してもらい、背景に任せる。許可の確認はクリックの直後に出す必要があるので、設定は先に読んでおく。
  */
-export async function runAi(s: Settings, scrapId: string, opts: { serviceId?: string; templateId?: string; reviewedPrompt?: string; fragmentIds?: string[] } = {}): Promise<void> {
+export async function runAi(s: Settings, scrapId: string, opts: { sourceNumbers?: number[]; serviceId?: string; templateId?: string; reviewedPrompt?: string; fragmentIds?: string[] } = {}): Promise<void> {
   const access = await ensureAiAccess(s, opts.serviceId ?? s.aiButtonService);
   if (access !== 'ok') return void (await setJob(scrapId, { state: 'failed', reason: access }));
   await browser.runtime.sendMessage({ type: 'ai-run', scrapId, ...opts });

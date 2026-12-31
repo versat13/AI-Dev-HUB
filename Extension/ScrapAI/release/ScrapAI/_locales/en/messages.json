@@ -1221,7 +1221,7 @@
     "message": "Gemini API"
   },
   "geminiHelp": {
-    "message": "Enter a free-tier API key (from Google AI Studio) to summarize without opening a tab. The key stays on this device and is not included in sync or export."
+    "message": "Use an AI Studio key for direct requests. Quota and cost depend on your project. Keys stay on this device except for authentication with Google."
   },
   "geminiKey": {
     "message": "API key"
@@ -1879,5 +1879,83 @@
   },
   "bExportPage": {
     "message": "Page"
+  },
+  "apiRequest": {
+    "message": "Check model ID, request length and key format."
+  },
+  "apiAuth": {
+    "message": "Check key validity and restrictions in AI Studio."
+  },
+  "apiBilling": {
+    "message": "Check project credits and billing."
+  },
+  "apiAccess": {
+    "message": "Check project permissions, verification and key restrictions."
+  },
+  "apiModel": {
+    "message": "Select an available generation model."
+  },
+  "apiLimit": {
+    "message": "Check AI Studio quotas and wait before retrying."
+  },
+  "apiNetwork": {
+    "message": "Check network and access to Google."
+  },
+  "apiTimeout": {
+    "message": "Timed out. Try fewer sources."
+  },
+  "apiPartial": {
+    "message": "Incomplete output. Try fewer sources."
+  },
+  "apiBlocked": {
+    "message": "Generation blocked. Check your input."
+  },
+  "apiEmpty": {
+    "message": "No text returned. Check the model."
+  },
+  "apiPermission": {
+    "message": "Google API access not granted."
+  },
+  "apiServer": {
+    "message": "Temporary Google error. Try again later."
+  },
+  "apiTesting": {
+    "message": "Testing short generation…"
+  },
+  "apiWorked": {
+    "message": "Received OK from {0}."
+  },
+  "apiUnexpected": {
+    "message": "{0} replied with unexpected text."
+  },
+  "apiFound": {
+    "message": "{0} listed. Test generation separately."
+  },
+  "apiMissing": {
+    "message": "{0} was not listed. Check its ID."
+  },
+  "apiProbeHelp": {
+    "message": "Test with an OK request only. Uses quota, no saved materials, at most one retry on HTTP 503."
+  },
+  "apiProbe": {
+    "message": "Test generation"
+  },
+  "apiDefault": {
+    "message": "Make Gemini API the default"
+  },
+  "apiInvalidRef": {
+    "message": "Unsent or missing references　{0}"
+  },
+  "apiNoRef": {
+    "message": "Check {0} lines without citations."
+  },
+  "apiCheckRef": {
+    "message": "Compare citations with source text"
+  },
+  "apiRefConfirm": {
+    "message": "Append with unverified references?"
+  },
+  "apiRetry503": {
+    "message": "One retry after a short delay only for HTTP 503."
   }
 }

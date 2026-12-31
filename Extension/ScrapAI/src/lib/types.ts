@@ -66,6 +66,7 @@ export interface Fragment {
 export type AiParseStatus = 'ok' | 'partial' | 'failed';
 
 export interface AiAnswer {
+  sourceNumbers?: number[];
   id: string;
   scrapId: string;
   fragmentIds?: string[];
@@ -234,7 +235,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiServices: null,
   aiButtonService: 'chatgpt',
   aiButtonTemplateId: 'builtin-summary',
-  geminiModel: 'gemini-3.8',
+  geminiModel: 'gemini-3.8-flash',
   mdExport: { url: true, memo: true, ai: 'main', body: true, frontmatter: true },
 };
 

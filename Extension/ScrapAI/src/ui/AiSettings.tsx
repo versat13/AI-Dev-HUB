@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { AI_SERVICES, getServices, resolveTemplates } from '@/lib/ai';
 import { listCustomTemplates } from '@/lib/ai-db';
 import { TemplateOptions, forSingle } from './TemplateSelect';
-import { GEMINI_ORIGIN, geminiKeyLooksWrong, getGeminiKey, listGeminiModels, setGeminiKey } from '@/lib/ai-run';
+import { apiMessage, callGemini, GEMINI_ORIGIN, geminiKeyLooksWrong, getGeminiKey, listGeminiModels, setGeminiKey } from '@/lib/ai-run';
 import { getLocale, t } from '@/lib/i18n';
 import { getSettings } from '@/lib/settings';
 import { GEMINI_API, type AiServiceCfg, type Settings } from '@/lib/types';
@@ -144,18 +144,29 @@ function GeminiCard({ settings, onChange }: { settings: Settings; onChange: (pat
   const [model, setModel] = useState(settings.geminiModel);
   const [models, setModels] = useState<string[]>([]);
   const [modelNote, setModelNote] = useState('');
-  async function fetchModels() {
+  const [testing, setTesting] = useState(false);
+  const cleanModel = model.trim().replace(/^models\//,'');
+  async function fetchModels(generate = false) {
     const k = (key ?? stored ?? '').trim();
     if (!k) return setModelNote(t('geminiNoKey'));
-    setModelNote(t('geminiModelsLoading'));
+    if (testing) return;
+    setTesting(true);
+    setModelNote(t(generate ? 'apiTesting' : 'geminiModelsLoading'));
     try {
       const ok = (await browser.permissions.contains({ origins: [GEMINI_ORIGIN] })) || (await browser.permissions.request({ origins: [GEMINI_ORIGIN] }));
       if (!ok) return setModelNote(t('aiRunFailed') + ': permission');
+      if (generate) {
+        const text = await callGemini('Reply with only the word OK.',cleanModel,k);
+        setModelNote(t(/^OK[.!]?$/i.test(text.trim())?'apiWorked':'apiUnexpected',cleanModel));
+        return;
+      }
       const list = await listGeminiModels(k);
       setModels(list);
-      setModelNote(t('geminiModelsCount', list.length));
+      setModelNote(t('geminiModelsCount', list.length)+' '+t(list.includes(cleanModel)?'apiFound':'apiMissing', cleanModel));
     } catch (e) {
-      setModelNote(`${t('aiRunFailed')}: ${e instanceof Error ? e.message : String(e)}`);
+      setModelNote(apiMessage(e instanceof Error ? e.message : 'api-network'));
+    } finally {
+      setTesting(false);
     }
   }
   return (
@@ -170,7 +181,7 @@ function GeminiCard({ settings, onChange }: { settings: Settings; onChange: (pat
           value={shown}
           placeholder="AIza… / AQ.…"
           aria-invalid={bad}
-          onInput={(e) => setKey(input(e))}
+          disabled={testing} onInput={(e) => {setKey(input(e));setModels([]);setModelNote('');}}
           onBlur={async () => {
             if (key == null) return;
             await setGeminiKey(key);
@@ -185,16 +196,19 @@ function GeminiCard({ settings, onChange }: { settings: Settings; onChange: (pat
         <input
           list="gemini-models"
           value={model}
-          onInput={(e) => setModel(input(e))}
-          onBlur={() => model.trim() && model.trim() !== settings.geminiModel && onChange({ geminiModel: model.trim() })}
+          disabled={testing} onInput={(e) => {setModel(input(e));setModelNote('');}}
+          onBlur={() => {setModel(cleanModel || settings.geminiModel); if (cleanModel && cleanModel !== settings.geminiModel) void onChange({ geminiModel: cleanModel });}}
         />
         <datalist id="gemini-models">
           {models.map((m) => (
             <option key={m} value={m} />
           ))}
         </datalist>
-        <button onClick={() => void fetchModels()}>{t('geminiModelsFetch')}</button>
+        <button disabled={testing} onClick={() => void fetchModels()}>{t('geminiModelsFetch')}</button>
       </label>
+      <p class="help">{t('apiProbeHelp')}</p>
+      <button class="api-probe" disabled={testing || !cleanModel} onClick={()=>void fetchModels(true)}>{t('apiProbe')}</button>
+      {settings.aiButtonService!==GEMINI_API && <button onClick={()=>onChange({aiButtonService:GEMINI_API})}>{t('apiDefault')}</button>}
       {modelNote && <p class="help" role="status">{modelNote}</p>}
       <p class="help">{t('geminiPrivacy')}</p>
     </div>
