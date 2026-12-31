@@ -14,9 +14,9 @@
 - e2e：`e2e/*.mjs`（Playwright+Chromium、localhost用host_permissionsを足した複製で実行）。ai.mjsはclipboardを代役に差し替え。
 - Webプレビュー（AI Studio用）：リポジトリ直下で `npm run dev`（ポート3000）。`src/lib/browser-shim.ts` が chrome API を代役する。拡張のビルドには含まれない。
 
-## 現在の状態（v1.3.18）
+## 現在の状態（v1.3.20）
 - Gemini APIの初期値をgemini-3.8-flashへ修正。生成テストは設定画面で実行。キーのURL再送を廃止。生成の503のみ短い待機後に最大1回再試行。出典番号を送信時に回答と対応付け。
-- 3資料をChromeでChatGPTとGeminiのWeb画面に入力し実回答を比較。試験用拡張での再生はe2e/replay-book.mjs。利用者の実キーによるAPI生成とログイン済みWeb画面への自動送信は未確認。以下は1.3.17まで。
+- Chromeでサンプル3件をGemini Web（1.3.19）とChatGPT（1.3.20）へ自動送信し、2案を同じページに自動回収。ChatGPT案を追記し、保存時の表現を限定して完成・再読込・出典ジャンプまで確認。以下は1.3.17まで。
 - ホーム、振り返り、スクラップブックを追加。管理画面の初期表示は従来の一覧。保存直後の整理・AI、話題・種類・全半角検索に対応。
 - src/ui/Desk.tsx → BookEditor.tsx / BookAi.tsx。kind: 'note' で book があれば新ページ。旧ノートはコピーして移行。資料の控えは1件2万字、引用番号は固定。別画面との競合時は本文を退避して再読込。
 - ページは端末内に自動保存。AIへ渡すのは確認済みの資料のみ。資料本文の予算は合計16000字で均等配分。回答の採用は手動。通常スクラップの個人メモ送信は既定でオフ。
@@ -29,7 +29,7 @@
 2. ストア申請の素材（STORE.md参照。新機能の説明も追加する）。
 
 ## 注意・落とし穴
-- Gemini APIの実キーは未確認。Grok/Perplexityの自動検出も実サイト未確認。
+- 設定済みGemini APIの短文生成は成功例あり。3件の要約ではHTTP 503を再現。Grok/Perplexityの自動検出も実サイト未確認。
 - activeTab はアイコンをクリックしたタブにだけ付与される → サイドパネルには保存ボタンを置けない。
 - IndexedDBは boolean/null をインデックスできない → pinned/archived はメモリ内フィルタ。
 - 抽出テキストは必ずプレーンテキストで表示（HTMLとして解釈しない）。
@@ -42,7 +42,7 @@
 - e2eは `wxt build` し直してから実行する（古いdistで通ったように見える）。クラッシュしてもgrepで0件に見えるので `passed` 行まで確認。各mjsの先頭で初回サンプルを消す。snapshot.mjs は複製に `<all_urls>` を足している。
 
 ## 未確認（主なもの。全件は PROGRESS.md）
-- 実際のAIサイトでの裏タブ送信・回答取り込み、実機のクリップボード、Gemini APIの実呼び出し。
+- 実機のクリップボード、Gemini APIでの3資料の要約成功、Web連携の長時間・連続実行。
 - 実機のactiveTab付与・sidePanel.open、右クリックメニュー、ショートカットキー、GitHubの既定セレクタ。
 - e2e（Windows）：パスを `fileURLToPath` に直し、利用者のターミナルで動く（v1.3.8で全通過）。クラウドのセッションでは `/usr/bin/google-chrome`（Chrome for Testing）を使えば動く：各 mjs の `channel: 'chromium'` を `executablePath: '/usr/bin/google-chrome'` に置き換えた一時コピー（e2e/ 内）で実行し、終わったら消す。
 - v1.3.9 のレシピ（作る）の結果を実際のAIが「## 出力」の形で返すかは未確認。v1.3.10 のフォルダへの書き出し（showDirectoryPicker）は e2e で確認できない（書き込みの規則はユニットテストで確認）。v1.3.11 の一括AIは実際のAIサイトで未確認（ChatGPT は既定で手前に開くので、一括中は毎回タブが前に出る）。
